@@ -6,6 +6,9 @@
      G4 axes       x = 0 → y ; y = 0 → l'équation en x
      G5 combiné    triangle isocèle ou segment : longueurs, milieu, médiane, équation
      G6 Pythagore  hypoténuse² = côté² + côté² (ou côté² = hypoténuse² − côté²), puis √
+   Lot B (D102 à D105) : la base B2, carrés et racines, sur le même déroulé.
+     calcul        un calcul avec des carrés, écrit tel quel : (−7)², −7², −(−13), Δ = (−13)² − 4 × 1 × 30, 3² + 4²
+     racine        bases : √49, √41 arrondi au centième (D105), √(3² + 4²) d'un coup (RAC-SOM, D103)
    Même interface que MM.second (P5) : la page déroule les étapes de la même façon (et.p5).
    Règle centrale : chaque étape est jugée à partir des valeurs DE L'ÉLÈVE (pas de double pénalité).
    Rien n'est écrit à la main : chaque bonne valeur et chaque réponse fausse est calculée. */
@@ -61,7 +64,9 @@
     axeY: { type: "nombre", forme: "nombre", multi: true, consigne: "Sur l'axe des ordonnées, x = 0 : remplace x par 0.",
       indice: "m × 0 vaut 0." },
     axeX: { type: "equation", forme: "solution", consigne: "Sur l'axe des abscisses, y = 0 : résous l'équation.",
-      indice: "Fais passer le nombre de l'autre côté, puis divise par le nombre devant x." }
+      indice: "Fais passer le nombre de l'autre côté, puis divise par le nombre devant x." },
+    calcul: { type: "nombre", forme: "nombre", multi: true, consigne: "Calcule : les carrés d'abord, puis les produits, puis le reste.",
+      indice: "Un négatif au carré s'écrit entre parenthèses : son carré est positif." }
   };
   const etape = spec => Object.assign({ p5: true, geo: true, voirPrefixe: !!spec.prefixe }, SORTES[spec.sorte], spec);
 
@@ -86,6 +91,7 @@
     if (e.sorte === "pente") { const p = pt(s, e.P), q = pt(s, e.Q); return q[1].moins(p[1]).sur(q[0].moins(p[0])); }
     if (e.sorte === "axeY") return F(e.b);
     if (e.sorte === "axeX") return F(e.b).oppose().sur(F(e.m));
+    if (e.sorte === "calcul") return N.valeur(E.arbre(e.expr));
     return null;
   }
   const penteDe = (e, s, exo) => valeurDe(s, exo, e.de);
@@ -117,6 +123,7 @@
     if (e.sorte === "axeY") { const b = F(e.b); return ecr(e.m) + " × 0 " + (b.signe() < 0 ? MOINS + " " + ecr(b.abs()) : "+ " + ecr(b)); }
     if (e.sorte === "axeX") return "0 = " + affine(e.m, e.b);
     if (e.sorte === "droite") { const m = penteDe(e, s, exo), p = pt(s, e.P); return "y " + MOINS + " " + par(p[1]) + " = " + coef(m) + "(x " + MOINS + " " + par(p[0]) + ")"; }
+    if (e.sorte === "calcul") return e.expr;
     return null;
   }
   /* La ligne de départ, lue comme la page la lit (nombre, équation, ou texte pour la droite). */
@@ -161,6 +168,18 @@
     } else if (e.sorte === "axeY") {
       if (!F(e.m).estNul()) aj("AXE-INV", F(e.b).oppose().sur(F(e.m)), { sorte: "axeInv", axe: "y" });
       aj(null, F(e.m).plus(F(e.b)), { sorte: "remplace0" });
+    } else if (e.sorte === "calcul") {
+      // B2 : le carré d'un négatif rendu négatif, −7² lu (−7)², −(−13) lu −13 (DELTA-SQ) ; le carré pris pour « fois 2 » (CALC)
+      const n0 = E.arbre(e.expr), v0 = N.valeur(n0), P = N.plats(n0);
+      P.forEach((p, i) => {
+        if (p.n.t !== "pow" || p.n.n !== 2) return;
+        const base = N.valeur(p.n.a), c = N.valeurTerme(p), carre = N.ecrire(p.n);
+        if (base.signe() < 0) aj("DELTA-SQ", v0.moins(c).moins(c), { sorte: "carreNeg", carre });
+        else if (i === 0 && n0.t === "neg" && P.length === 1) aj("DELTA-SQ", v0.oppose(), { sorte: "moinsCarre", carre });
+        for (const f of [base.abs().fois(2), base.abs().fois(2).oppose()]) aj("CALC", v0.moins(c).plus(f.fois(p.s)), { sorte: "carre2", carre, base: base.cle() });
+      });
+      if (n0.t === "neg" && P.length === 1 && P[0].sorte === "nombre" && P[0].op === MOINS + MOINS) aj("DELTA-SQ", v0.oppose(), { sorte: "moinsb" });
+      if (P.length >= 2 && P.every(p => p.n.t === "pow")) aj(null, P.reduce((t, p) => t.plus(N.valeur(p.n.a).fois(p.s)), F(0)), { sorte: "sansCarreB" });
     }
     return out.filter(k => !(bon && k.valeur.egal(bon)));
   }
@@ -205,7 +224,7 @@
       const v0 = N.valeur(prev);
       o.attendu = ecr(v0);
       if (v.egal(v0) || pente(v0)) return verdict(e, fini ? "juste" : "incomplet", o);
-      const d = carre(prev, cur) || N.diagnostiquer(prev, cur);
+      const d = carre(prev, cur, e) || N.diagnostiquer(prev, cur);
       return verdict(e, "faux", Object.assign(o, { code: d.code || null, diag: d, attendu: N.prochaine(prev, N.formeAtteinte(cur) || "nombre"), precision: precisionNombre(e, v0, v) }));
     }
     const bon = attenduValeur(e, s, exo);
@@ -217,19 +236,20 @@
     // une erreur de géométrie reconnue (pente à l'envers, ÷ 2 oublié…) est plus précise qu'une « erreur de calcul »
     const ks = candidats(e, s, exo).filter(k => v.egal(k.valeur)), k = ks.find(x => x.code) || ks[0];
     let d = k ? { geo: true, code: k.code, detail: k.detail } : null;
-    const n = !d && prev ? carre(prev, cur) || N.diagnostiquer(prev, cur) : null;
+    const n = !d && prev ? carre(prev, cur, e) || N.diagnostiquer(prev, cur) : null;
     if (n && n.code) d = n;
     if (!d && n && n.detail && n.detail.sorte !== "inconnu" && n.detail.sorte !== "compte") d = n;
     if (!d) d = { geo: true, code: null, detail: { geo: true, sorte: "remplace", etape: e.sorte } };
     return verdict(e, "faux", Object.assign(o, { code: d.code || null, diag: d, precision: precisionNombre(e, bon, v) }));
   }
-  /* Sur une ligne d'avant qui contient un carré : un carré d'un négatif rendu négatif (SIG-REL), ou « fois 2 » (CALC). */
-  function carre(prev, cur) {
+  /* Sur une ligne d'avant qui contient un carré : un carré d'un négatif rendu négatif (SIG-REL ; DELTA-SQ en B2), ou « fois 2 » (CALC). */
+  function carre(prev, cur, e) {
     const P = N.plats(prev), v0 = N.valeur(prev), v = N.valeur(cur);
     for (const p of P) {
       if (p.n.t !== "pow" || p.n.n !== 2) continue;
       const base = N.valeur(p.n.a), c = N.valeurTerme(p), sansLui = v0.moins(c);
-      if (base.signe() < 0 && v.egal(v0.moins(c).moins(c))) return { geo: true, code: "SIG-REL", detail: { geo: true, sorte: "carre-neg", carre: N.ecrire(p.n) } };
+      if (base.signe() < 0 && v.egal(v0.moins(c).moins(c))) return e && e.sorte === "calcul" ? { geo: true, code: "DELTA-SQ", detail: { geo: true, sorte: "carreNeg", carre: N.ecrire(p.n) } }
+        : { geo: true, code: "SIG-REL", detail: { geo: true, sorte: "carre-neg", carre: N.ecrire(p.n) } };
       for (const f of [base.fois(2), base.fois(2).oppose()]) if (v.egal(sansLui.plus(f.fois(p.s)))) return { geo: true, code: "CALC", detail: { geo: true, sorte: "carre2", carre: N.ecrire(p.n), base: base.cle() } };
     }
     return null;
@@ -259,6 +279,8 @@
       Object.assign(o, { ecrit, ast: ecrit, valeur: "√" + lu.valeur.cle() });
       if (R && lu.valeur.egal(R)) {
         if (r) return verdict(e, "incomplet", Object.assign(o, { fin: false, message: "C'est juste. " + ecr(R) + " est un carré parfait : termine le calcul." }));
+        // D105 : en B2, la racine d'un non-carré se termine par l'arrondi au centième, à la calculatrice
+        if (e.arrondi) return verdict(e, "incomplet", Object.assign(o, { fin: false, message: "C'est juste. Maintenant, à la calculatrice : la valeur arrondie au centième." }));
         return verdict(e, "juste", o);
       }
       const d = { geo: true, code: null, detail: { geo: true, sorte: "sousRacine", R: R ? R.cle() : null } };
@@ -269,17 +291,21 @@
     if (!lu.ok) return illisible(lu.message);
     const v = lu.valeur, ecrit = S2.ecrireLigne(lu.ast);
     Object.assign(o, { ecrit, ast: ecrit, valeur: v.cle() });
+    const som = e.somme ? F(e.somme[0]).plus(F(e.somme[1])) : null;
+    // D103 : « 3 + 4 » ou « 7 » pour √(3² + 4²) : la racine coupée en morceaux
+    if (som && v.egal(som) && (!R || !som.egal(R.racine() || F(-1)))) return verdict(e, "faux", Object.assign(o, { code: "RAC-SOM", diag: { geo: true, code: "RAC-SOM", detail: { geo: true, sorte: "racSom", bases: true } }, precision: "√" + (R ? ecr(R) : "?") + (R && R.racine() ? " = " + ecr(R.racine()) : "") + ", pas " + ecrit }));
     if (!N.FORMES.nombre(lu.ast)) return illisible("Écris un seul nombre, ou √ suivi du nombre.");
     if (!R || R.signe() < 0) return verdict(e, "juste", o);                         // après une erreur, rien à prendre : on ne pénalise pas deux fois
     const juste = r ? v.egal(r) : auCentieme(v) && v.signe() > 0 && v.moins(CENT).fois(v.moins(CENT)).cmp(R) <= 0 && v.plus(CENT).fois(v.plus(CENT)).cmp(R) >= 0;
     if (juste) return verdict(e, "juste", o);
     let code = null, cas = "autre";
     if (v.egal(R)) { code = "RAC-OUB"; cas = "oubli"; }
+    else if (e.bases && v.egal(R.fois(R))) { code = "RAC-SQ"; cas = "carre"; }        // B2 : √49 = 2401, le carré au lieu de la racine
     else if (v.egal(R.sur(2))) cas = "moitie";
     else if (r && v.egal(r.oppose())) cas = "signe";
     else if (!r && v.signe() > 0 && proche(v, F(Math.sqrt(R.approx()).toFixed(6)), F("0.05"))) cas = "arrondi";
     else if (v.signe() > 0) { code = "CALC"; cas = "essai"; }
-    const detail = { geo: true, sorte: "rac", cas, R: R.cle(), saisi: v.cle(), carre: v.fois(v).cle() };
+    const detail = { geo: true, sorte: "rac", cas, R: R.cle(), saisi: v.cle(), carre: v.fois(v).cle(), bases: !!e.bases };
     return verdict(e, "faux", Object.assign(o, { code, diag: { geo: true, code, detail }, precision: "√" + ecr(R) + (r ? " = " + ecr(r) : " ≈ " + centiemeTexte(arrondi(R))) + ", pas " + ecr(v) }));
   }
 
@@ -357,7 +383,7 @@
   /* ---------- après une étape finie : SES valeurs deviennent l'état ---------- */
   function apres(s, e, v) {
     const o = clone(s); o.v = o.v || {};
-    if (["carres", "pyth", "milieu", "pente", "axeY"].includes(e.sorte) && v.valeur != null) o.v[e.id] = F(v.valeur).cle();
+    if (["carres", "pyth", "milieu", "pente", "axeY", "calcul"].includes(e.sorte) && v.valeur != null) o.v[e.id] = F(v.valeur).cle();
     if (e.sorte === "milieu" && e.sortie) o.points[e.sortie][e.axe === "x" ? 0 : 1] = F(v.valeur).cle();
     return o;
   }
@@ -400,7 +426,12 @@
     const t = {}, s = etatInitial(exo);
     const aj = (code, cle) => { const l = t[code] || (t[code] = []); if (!l.includes(cle)) l.push(cle); };
     for (const e of etapes(exo, "guide", s)) {
-      if (e.sorte === "racine") { const R = valeurDe(s, exo, e.de); aj("RAC-OUB", e.id + ":" + R.cle()); continue; }
+      if (e.sorte === "racine") {
+        const R = valeurDe(s, exo, e.de); aj("RAC-OUB", e.id + ":" + R.cle());
+        if (e.bases) aj("RAC-SQ", e.id + ":" + R.fois(R).cle());
+        if (e.somme) aj("RAC-SOM", e.id + ":" + F(e.somme[0]).plus(F(e.somme[1])).cle());
+        continue;
+      }
       if (e.type !== "nombre") continue;
       const pris = new Set(), bon = attenduValeur(e, s, exo);
       for (const k of candidats(e, s, exo)) if (k.code) { aj(k.code, e.id + ":" + k.valeur.cle()); pris.add(k.valeur.cle()); }
@@ -418,10 +449,19 @@
       const pre = e.prefixe || "";
       if (e.type === "nombre") {
         const dep = departEtape(e, s, exo), bon = attenduValeur(e, s, exo);
-        ligne(e.id, e.nom, pre + dep, POURQUOI[e.sorte]);
+        if (!(e.sorte === "calcul" && pre === dep + " = ")) ligne(e.id, e.nom, pre + dep, POURQUOI[e.sorte]);       // « (−7)² = (−7)² » ne s'écrit pas
         const ch = N.chaine(E.arbre(dep));
         ch.forEach((l, i) => { const der = i === ch.length - 1; ligne(e.id, e.nom, pre + (der ? ecr(bon) : S2.ecrireLigne(E.arbre(l.ligne))), der ? "On termine le calcul." : l.pourquoi); });
         if (!ch.length || !F(N.lire(ch[ch.length - 1].ligne).valeur).egal(bon)) ligne(e.id, e.nom, pre + ecr(bon), "On termine le calcul.");
+      } else if (e.sorte === "racine" && e.bases) {
+        const R = valeurDe(s, exo, e.de), r = R.racine();
+        if (e.somme && e.direct) {                                 // √(3² + 4²) d'un coup : sous la racine d'abord
+          const sous = e.somme.map(x => ecr(F(x)) + "²").join(" + "), ch = N.chaine(E.arbre(sous));
+          ch.forEach(l => { if (!F(N.lire(l.ligne).valeur).egal(R) || /[+−×÷]/.test(l.ligne)) ligne(e.id, e.nom, pre + "√(" + S2.ecrireLigne(E.arbre(l.ligne)) + ")", "Sous la racine, on calcule d'abord : " + l.pourquoi.charAt(0).toLowerCase() + l.pourquoi.slice(1)); });
+          ligne(e.id, e.nom, pre + "√" + ecr(R), "Sous la racine, il ne reste qu'un nombre.");
+        }
+        if (r) ligne(e.id, e.nom, pre + ecr(r), ecr(r) + " × " + ecr(r) + " = " + ecr(R) + ".");
+        else ligne(e.id, e.nom, pre + (e.arrondi ? "" : "√" + ecr(R) + " ≈ ") + centiemeTexte(arrondi(R)), "À la calculatrice : " + ecr(F(Math.sqrt(R.approx()).toFixed(4))) + "…, puis on garde 2 chiffres après la virgule.");
       } else if (e.sorte === "racine") {
         const R = valeurDe(s, exo, e.de), r = R.racine();
         ligne(e.id, e.nom, pre + "√" + ecr(R) + (r ? " = " + ecr(r) : " ≈ " + centiemeTexte(arrondi(R))), r ? ecr(r) + " × " + ecr(r) + " = " + ecr(R) + "." : "Valeur exacte √" + ecr(R) + ", ou arrondie au centième.");
@@ -443,7 +483,7 @@
     for (const c of exo.conclusions || []) ligne("fin", "Conclusion", c.ligne, c.pourquoi);
     return out;
   }
-  const POURQUOI = { carres: "On remplace dans (x₂ − x₁)² + (y₂ − y₁)².", pyth: "Pythagore : le carré de l'hypoténuse est la somme des carrés des deux autres côtés.",
+  const POURQUOI = { calcul: "On remplace a, b et c, avec des parenthèses autour des négatifs.", carres: "On remplace dans (x₂ − x₁)² + (y₂ − y₁)².", pyth: "Pythagore : le carré de l'hypoténuse est la somme des carrés des deux autres côtés.",
     milieu: "Le milieu : on additionne, puis on divise par 2.", pente: "La pente : l'écart des y divisé par l'écart des x.", axeY: "Sur l'axe des ordonnées, x = 0." };
 
   /* ---------- un exercice, à partir d'un modèle ----------
@@ -513,6 +553,32 @@
         plan.push({ id: "p2", sorte: "pyth", hyp: false, a: F(m.a).cle(), b: F(m.b).cle(), nom: "Pythagore", prefixe: b + "² = " }, { id: "p", sorte: "racine", de: "p2", nom: "Calcule " + b, prefixe: b + " = " });
         consigne = "Le triangle est rectangle en " + angle + ". Calcule " + b + " (au centième si besoin)."; enonce = tri + h + " = " + ecr(m.a) + " ; " + a + " = " + ecr(m.b); }
       formules = "Hypoténuse² = côté² + côté²";
+    } else if (m.sorte === "bcalc") {                                                 // B2 : un carré, −7², −(−13)
+      let n0; try { n0 = E.arbre(m.expr); } catch (err) { return null; }
+      const expr = N.ecrire(n0);
+      plan.push({ id: "c", sorte: "calcul", expr, bases: true, nom: "Calcule", prefixe: expr + " = " });
+      consigne = "Calcule."; enonce = expr; formules = "n² = n × n · (−n)² = (−n) × (−n)";
+    } else if (m.sorte === "delta") {                                                 // B2 : Δ = b² − 4ac, b négatif (ex. 2 du contrôle)
+      const a = F(m.a), b = F(m.b), c = F(m.c);
+      if (a.estNul()) return null;
+      const expr = "(" + ecr(b) + ")² " + MOINS + " 4 × " + par(a) + " × " + par(c);
+      plan.push({ id: "c", sorte: "calcul", expr: N.ecrire(E.arbre(b.signe() < 0 ? expr : expr.replace("(" + ecr(b) + ")²", ecr(b) + "²"))), bases: true, nom: "Calcule Δ", prefixe: "Δ = " });
+      consigne = "Calcule Δ = b² − 4ac."; enonce = "a = " + ecr(a) + " ; b = " + ecr(b) + " ; c = " + ecr(c); formules = "Δ = b² − 4ac · b négatif : (−b)² avec des parenthèses";
+    } else if (m.sorte === "brac") {                                                  // B2 : √49 ; √41 arrondi (D105) ; √(3² + 4²) d'un coup (D103)
+      const R = F(m.R);
+      if (R.signe() <= 0) return null;
+      valeurs.R = R.cle();
+      const sous = m.somme ? "√(" + m.somme.map(x => ecr(F(x)) + "²").join(" + ") + ")" : "√" + ecr(R);
+      if (m.somme && !F(m.somme[0]).fois(F(m.somme[0])).plus(F(m.somme[1]).fois(F(m.somme[1]))).egal(R)) return null;
+      const arrondi = !!m.arrondi && !R.racine();
+      plan.push({ id: "r", sorte: "racine", de: "R", bases: true, arrondi, somme: m.somme || null, direct: !!m.somme, nom: "Calcule la racine", prefixe: sous + (arrondi ? " ≈ " : " = ") });
+      consigne = arrondi ? "À la calculatrice : donne la racine arrondie au centième." : m.somme ? "Calcule. Sous la racine d'abord." : "Calcule la racine carrée.";
+      enonce = sous; formules = "√n : le nombre positif qui, fois lui-même, donne n";
+    } else if (m.sorte === "bsomme") {                                                // B2 : les carrés, la somme, puis la racine
+      const [a, b] = m.somme.map(F), R = a.fois(a).plus(b.fois(b)), sous = ecr(a) + "² + " + ecr(b) + "²";
+      plan.push({ id: "s", sorte: "calcul", expr: sous, bases: true, nom: "Calcule sous la racine", prefixe: sous + " = " },
+        { id: "r", sorte: "racine", de: "s", bases: true, somme: m.somme, nom: "Prends la racine", prefixe: "√(" + sous + ") = " });
+      consigne = "Calcule √(" + sous + ") : sous la racine d'abord, puis la racine (exacte, ou au centième)."; enonce = "√(" + sous + ")"; formules = "√(a² + b²) : on calcule a² + b², puis la racine";
     } else return null;
     const exo = { type: "geo", modele: m.sorte, consigne, enonce, formules, points, plan, conclusions, valeurs };
     // les valeurs justes de chaque étape, dans l'ordre (le corrigé et les étapes sans état les lisent)
@@ -541,6 +607,8 @@
   function reponseTexte(exo) {
     const s = etatInitial(exo), t = [];
     for (const e of etapes(exo, "guide", s)) {
+      if (e.sorte === "calcul") { if (!exo.plan.some(p => p.sorte === "racine")) t.push(e.prefixe + ecr(exo.valeurs[e.id])); continue; }
+      if (e.sorte === "racine" && e.bases) { const R = F(exo.valeurs[e.de]), r = R.racine(); t.push(e.prefixe + (r ? ecr(r) : (e.prefixe.endsWith("≈ ") ? "" : "√" + ecr(R) + " ≈ ") + centiemeTexte(arrondi(R)))); continue; }
       if (e.sorte === "racine") { const R = F(exo.valeurs[e.de]), r = R.racine(); t.push(e.prefixe + (r ? ecr(r) : "√" + ecr(R) + " ≈ " + centiemeTexte(arrondi(R)))); }
       else if (e.sorte === "milieu" && e.axe === "y") t.push(point(e.sortie, exo.points[e.sortie].map(F)));
       else if (e.sorte === "pente") t.push("m = " + ecr(exo.valeurs[e.id]));
@@ -566,6 +634,15 @@
       case "sansCarre": return fin("Le carré a disparu", "Tu as les bons écarts.", "Mais chaque écart doit être mis au carré.", v2 ? "Dans la formule, chaque parenthèse porte un ² : l'écart fois lui-même." : "(x₂ − x₁)² : l'écart, puis son carré. Pareil pour les y.");
       case "somme": return fin("Une somme au lieu d'un écart", "Tu as bien pris les coordonnées.", "Mais dans la formule, c'est x₂ − x₁, pas x₂ + x₁.", v2 ? "La distance mesure un écart : on soustrait." : "Dans chaque parenthèse : la coordonnée du 2e point moins celle du 1er.");
       case "carre-neg": return fin(nom("SIG-REL"), "Tu as bien remplacé.", "Mais " + (x.carre ? x.carre + " est un carré : il" : "un carré") + " n'est jamais négatif.", v2 ? "Un nombre fois lui-même : deux signes pareils, donc un résultat positif." : "Moins par moins donne plus.");
+      case "carreNeg": return fin(nom("DELTA-SQ"), "Tu as bien remplacé.", "Mais " + (x.carre ? x.carre + " est un carré : il" : "un carré") + " n'est jamais négatif.",
+        v2 ? "Un négatif fois lui-même : moins par moins, ça donne plus." : "La parenthèse dit : tout le nombre, signe compris, est mis au carré.");
+      case "moinsCarre": return fin(nom("DELTA-SQ"), "Tu as bien fait le carré.", "Mais sans parenthèses, le carré ne porte que sur le nombre, pas sur le moins.",
+        v2 ? "Lis-le « moins le carré de » : le carré d'abord, le moins ensuite." : "Le moins reste devant : seul le nombre est mis au carré.");
+      case "moinsb": return fin(nom("DELTA-SQ"), "Tu as bien vu le moins devant.", "Mais −b, c'est l'opposé de b : deux moins de suite font un plus.",
+        v2 ? "Pense à l'ascenseur : descendre de moins, c'est monter." : "L'opposé d'un négatif est positif.");
+      case "racSom": return fin(nom("RAC-SOM"), "Tu as bien vu les deux nombres.", "Mais la racine ne se coupe pas en morceaux : on ne prend pas chaque racine à part.",
+        v2 ? "Teste ton nombre au carré : il doit redonner tout ce qu'il y a sous la racine." : "Calcule d'abord tout ce qui est sous la racine, puis prends la racine du résultat.");
+      case "sansCarreB": return fin("Le carré a disparu", "Tu as les bons nombres.", "Mais chaque nombre doit d'abord être mis au carré.", v2 ? "Le petit ² veut dire : ce nombre fois lui-même." : "Les carrés d'abord, puis l'addition.");
       case "carre2": return fin(nom("CALC"), "Tu as bien remplacé.", "Mais le carré, c'est un nombre fois lui-même, pas fois 2.", v2 ? "Au carré : deux fois le même nombre, multipliés entre eux." : "4² = 4 × 4, pas 4 × 2.");
       case "hypo": return fin(nom("HYPO"), "Tu as bien mis les côtés au carré.", x.hyp ? "Mais pour l'hypoténuse, on additionne les deux carrés." : "Mais ce côté n'est pas l'hypoténuse : on soustrait.",
         v2 ? "Repère l'angle droit : l'hypoténuse est en face, c'est le plus long côté." : "Hypoténuse² = côté² + côté². Pour un petit côté : côté² = hypoténuse² − autre côté².");
@@ -581,6 +658,9 @@
       case "rac": {
         const v = F(x.saisi), R = F(x.R), teste = ecr(v) + " × " + ecr(v) + " = " + ecr(F(x.carre)) + ", pas " + ecr(R) + ".";
         const regle = v2 ? "Teste ton nombre : fois lui-même, il doit redonner le nombre sous la racine." : "La racine, c'est le chemin retour du carré.";
+        if (x.bases && x.cas === "oubli") return fin(nom("RAC-OUB"), "Tu as le bon nombre sous la racine.", "Mais il reste à prendre sa racine : le chemin retour du carré.", v2 ? "Cherche le nombre qui, fois lui-même, redonne ce nombre." : regle);
+        if (x.cas === "carre") return fin(nom("RAC-SQ"), "Tu es sur la bonne étape.", "Mais tu as mis le nombre au carré : la racine, c'est le chemin inverse.", v2 ? "Ta réponse doit être plus petite que le nombre sous la racine." : regle);
+        if (x.bases && x.cas === "signe") return fin("Racine carrée", "Ton nombre est bon, sans le signe.", "Mais une racine carrée n'est jamais négative.", regle);
         if (x.cas === "oubli") return fin(nom("RAC-OUB"), "Ta somme de carrés est juste.", "Mais la longueur, c'est sa racine carrée : il manque √.", v2 ? "Le carré de la longueur vaut ce nombre ; la longueur, c'est sa racine." : "La formule commence par √ : elle porte sur tout le calcul.");
         if (x.cas === "moitie") return fin("Racine carrée", "Tu es sur la bonne étape.", "Mais la racine carrée n'est pas la moitié.", v2 ? "Teste : " + teste : regle);
         if (x.cas === "signe") return fin("Racine carrée", "Ton nombre est bon, sans le signe.", "Mais une longueur n'est jamais négative.", regle);
@@ -619,6 +699,13 @@
       const g = "y " + (p[1].signe() < 0 ? "+ " + ecr(p[1].abs()) : MOINS + " " + ecr(p[1]));
       if (p[1].estNul()) return null;
       return fin(departEtape(e, st, exo), g + " = " + affine(m, m.fois(p[0])), g + " = " + affine(m, m.fois(p[0]).oppose()), { sorte: "sigPar" });
+    }
+    if (code === "DELTA-SQ") {                                                         // B2 : le carré d'un négatif écrit sans parenthèses
+      const e = es.find(x => x.sorte === "calcul"); if (!e) return null;
+      const n0 = E.arbre(e.expr), k = candidats(e, s, exo).find(c => c.code === "DELTA-SQ" && c.detail.sorte === "carreNeg");
+      if (!k) return null;
+      const faux = e.expr.replace(/\((−\d+)\)²/, "$1²"), suite = N.chaine(n0)[0];
+      return fin(e.prefixe + e.expr, e.prefixe + faux + " = " + ecr(k.valeur), e.prefixe + (suite ? suite.ligne : ecr(N.valeur(n0))), { sorte: "carreNeg", carre: k.detail.carre });
     }
     if (code === "RAC-OUB") {
       const e = es.find(x => x.sorte === "racine"); if (!e) return null;

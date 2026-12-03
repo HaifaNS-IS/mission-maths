@@ -266,38 +266,39 @@ input[type=text],input[type=date]{font:inherit;color:var(--ink);background:var(-
 </div>
 <div id="toast" class="hidden" role="status"></div>
 
-<script src="js/fraction.js?v=0.6.1"></script>
-<script src="js/expr.js?v=0.6.1"></script>
-<script src="js/saisie.js?v=0.6.1"></script>
-<script src="js/etapes.js?v=0.6.1"></script>
-<script src="js/diag.js?v=0.6.1"></script>
-<script src="js/outils.js?v=0.6.1"></script>
-<script src="js/nombres.js?v=0.6.1"></script>
-<script src="js/gen/algebre.js?v=0.6.1"></script>
-<script src="js/gen/nombres.js?v=0.6.1"></script>
-<script src="js/second.js?v=0.6.1"></script>
-<script src="js/gen/second.js?v=0.6.1"></script>
-<script src="js/geo.js?v=0.6.1"></script>
-<script src="js/gen/geo.js?v=0.6.1"></script>
-<script src="js/trigo.js?v=0.6.1"></script>
-<script src="js/repere.js?v=0.6.1"></script>
-<script src="js/affine.js?v=0.6.1"></script>
-<script src="js/gen/affine.js?v=0.6.1"></script>
-<script src="js/aide.js?v=0.6.1"></script>
-<script src="js/lecon.js?v=0.6.1"></script>
-<script src="js/progression.js?v=0.6.1"></script>
-<script src="js/parcours.js?v=0.6.1"></script>
-<script src="js/rapport.js?v=0.6.1"></script>
-<script src="js/file.js?v=0.6.1"></script>
-<script src="js/config.js?v=0.6.1"></script>
-<script src="js/base.js?v=0.6.1"></script>
+<script src="js/fraction.js?v=0.7.0"></script>
+<script src="js/expr.js?v=0.7.0"></script>
+<script src="js/saisie.js?v=0.7.0"></script>
+<script src="js/etapes.js?v=0.7.0"></script>
+<script src="js/diag.js?v=0.7.0"></script>
+<script src="js/outils.js?v=0.7.0"></script>
+<script src="js/nombres.js?v=0.7.0"></script>
+<script src="js/gen/algebre.js?v=0.7.0"></script>
+<script src="js/gen/nombres.js?v=0.7.0"></script>
+<script src="js/second.js?v=0.7.0"></script>
+<script src="js/gen/second.js?v=0.7.0"></script>
+<script src="js/geo.js?v=0.7.0"></script>
+<script src="js/gen/geo.js?v=0.7.0"></script>
+<script src="js/gen/bases.js?v=0.7.0"></script>
+<script src="js/trigo.js?v=0.7.0"></script>
+<script src="js/repere.js?v=0.7.0"></script>
+<script src="js/affine.js?v=0.7.0"></script>
+<script src="js/gen/affine.js?v=0.7.0"></script>
+<script src="js/aide.js?v=0.7.0"></script>
+<script src="js/lecon.js?v=0.7.0"></script>
+<script src="js/progression.js?v=0.7.0"></script>
+<script src="js/parcours.js?v=0.7.0"></script>
+<script src="js/rapport.js?v=0.7.0"></script>
+<script src="js/file.js?v=0.7.0"></script>
+<script src="js/config.js?v=0.7.0"></script>
+<script src="js/base.js?v=0.7.0"></script>
 <script>
 "use strict";
 /* Mission Maths — écrans, navigation, synchro. Issu de Mission Logique v0.1.1 (synchro, espace parent à code, panneaux dépliables).
    Lot 1 bis : site statique (GitHub Pages), base Firebase, appairage par clé de famille (lien élève, lien parent).
    Lot 2 : paliers P0 à P4, échelle d'aide (D37 à D40), examen de palier, remédiation, diagnostic, cadre d'attention.
    Lot 3 : palier P5 (second degré) : a, b, c en trois cases, Δ, nombre de solutions, √Δ, x₁ et x₂, jugés à partir de SES valeurs. */
-const APP_VERSION = "0.6.1";
+const APP_VERSION = "0.7.0";
 const RACINE = "suivi/app";                         // sous familles/<clé>/ : espace commun aux appareils de la famille
 const PIN_DEFAUT = "48a126798de6eb4e6312ca9a21493040ae7526d622e7d4a94baf1415000b528a";
 const E = MM.expr, T = MM.etapes, D = MM.diag, GEN = MM.gen, P = MM.progression, R = MM.rapport, O = MM.outils, L = MM.lecon;
@@ -393,7 +394,7 @@ const prog = () => enEssai() ? S.essai.paliers : S.paliers;
 const fichesVues = () => enEssai() ? S.essai.fiches : S.fiches;
 function ecrirePaliers(o) { if (enEssai()) ecrireApp({ essai: { paliers: o } }); else ecrireApp({ paliers: o, eleve: { palierActuel: P.palierActuel(o) } }); }
 function marquerFait(id, section, fiche) {
-  const o = clone(prog()); o[id] = PA.completerPalier(o[id]);
+  const o = clone(prog()); o[id] = PA.completerPalier(o[id], id);
   if (section === "remedLecon" || section === "remed") { const r = o[id].remediation || { codes: [], fait: {} }; r.fait = Object.assign({}, r.fait, { [section]: true }); o[id].remediation = r; }
   else o[id].fait[section] = true;
   ecrirePaliers(o);
@@ -547,7 +548,7 @@ const jourLocal = () => { const d = new Date(); return d.getFullYear() + "-" + S
 const ouvertDoffice = id => PA.ouvertDoffice(id, jourLocal());
 function lancer(palier, section) {
   if (/^G\d$/.test(palier)) return section === "methode" ? ouvrirMethode(palier) : lancerSerie(palier, section, PA.CONTENU[palier][section]);   // révision du 29/11 : ouverte d'office
-  const p = PA.completerPalier(prog()[palier]);
+  const p = PA.completerPalier(prog()[palier], palier);
   if (section === "diagnostic") {
     if (p.statut === "valide") { toast("Le test diagnostic est déjà fait."); return; }
     return lancerSerie(palier, "diagnostic", PA.CONTENU.P0.diagnostic);
@@ -584,7 +585,8 @@ const DETAIL = {
   P4: { guide: "3 équations · avec la vérification", semi: "3 équations · 2 étapes demandées", seul: "3 équations · tu écris ta démarche", examen: "10 équations · pause possible entre deux" },
   P5: { guide: "a, b, c · puis Δ · puis une équation entière", semi: "3 équations · Δ, puis les solutions", seul: "3 équations · étapes sans aide, corrigé à la fin", examen: "5 équations · 80 % pour passer" },
   P6: { guide: "6 points · lire, puis placer au doigt", semi: "4 points · le point directement", seul: "6 points · sans aide, corrigé à la fin", examen: "5 points à placer, 5 à lire · 80 % pour passer" },
-  P7: { guide: "5 droites · m, b, l'axe, le sens · tracer", semi: "4 droites · une à tracer", seul: "4 droites · sans aide, corrigé à la fin", examen: "le tableau de l'ex. 3a · 80 % pour passer" }
+  P7: { guide: "5 droites · m, b, l'axe, le sens · tracer", semi: "4 droites · une à tracer", seul: "4 droites · sans aide, corrigé à la fin", examen: "le tableau de l'ex. 3a · 80 % pour passer" },
+  B2: { guide: "6 calculs · carrés, Δ, racines · chaque ligne vérifiée", semi: "6 calculs · avec l'arrondi à la calculatrice", seul: "6 calculs · sans aide, corrigé à la fin", examen: "10 questions · 80 % pour valider" }
 };
 /* P8, P10, P11 (lot 4a) : la leçon seule ; en attendant leurs séries, la révision du 29/11 entraîne la même chose. */
 const ENTRAINE = { P8: "G4 (axes) et G3 (pente)", P10: "G3 (pente et équation)", P11: "G1 (distance) et G2 (milieu)" };
@@ -600,7 +602,7 @@ function renderAccueil() {
   const j = joursAvantControle(), pr = prog(), cour = palierCourant();
   if (cour && cour !== dernierCourant) { ouverts.add(cour); dernierCourant = cour; }
   const palierLivre = id => {
-    const p = PA.completerPalier(pr[id]), meta = P.PALIERS.find(x => x.id === id), suiv = PA.sectionSuivante(id, p), secs = PA.sections(id, p);
+    const p = PA.completerPalier(pr[id], id), meta = P.PALIERS.concat(P.BASES).find(x => x.id === id), suiv = PA.sectionSuivante(id, p), secs = PA.sections(id, p);
     const etape = (s, n) => `<button class="etape${s.id === suiv ? " suivante" : ""}${!s.ouvert && !s.fait ? " ferme" : ""}" onclick="lancer('${id}','${s.id}')">
         <span class="num">${n}</span><span class="txt"><strong>${esc(PA.NOMS[s.id])}</strong><small>${esc(detailSection(id, s, p))}</small></span>
         ${s.fait ? '<span class="tag fait">Fait</span>' : s.id === suiv ? '<span class="tag actuel">À faire</span>' : ""}</button>`;
@@ -633,6 +635,10 @@ function renderAccueil() {
       <p class="sub">Géométrie et Pythagore, au format des fiches de la prof. Calculatrice permise : valeur exacte (√…) ou arrondie au centième.</p>
       ${PA.REVISION.map(g).join("")}</details>`;
   };
+  /* Lot B (D102) : les bases, hors chaîne, toujours ouvertes ; B1 suit. */
+  const bases = () => `<details class="panel" data-k="bases"${ouverts.has("bases") ? " open" : ""}><summary><h2><span class="pid">Bases</span>Les bases sautées</h2><span class="tag actuel">Ouvert</span></summary>
+      <p class="sub">Toujours ouvertes : elles ne bloquent rien. Ce qui sert partout : Δ, la distance, Pythagore, la pente.</p>
+      ${P.BASES.map(q => PA.BASES_LIVREES.includes(q.id) ? palierLivre(q.id) : bientot(q)).join("")}</details>`;
   const textes = LS.lire("mm.fiches") || {}, fiches = fichesVues().map(id => textes[id]).filter(Boolean);
   $("#app").innerHTML = `<div class="wrap">
     <div class="top"><h1>Salut${S.eleve.nom ? " " + esc(S.eleve.nom) : ""}</h1>${pastille()}</div>
@@ -641,13 +647,14 @@ function renderAccueil() {
     ${refuse ? '<p class="compte">Tes exercices restent sur cet appareil : demande à ton parent de te renvoyer ton lien.</p>' : ""}
     <div class="row"><button class="btn ghost small" onclick="plier(true)">Tout déplier</button><button class="btn ghost small" onclick="plier(false)">Tout replier</button></div>
     ${revision()}
+    ${bases()}
     ${P.PALIERS.map(q => PA.LIVRES.includes(q.id) ? palierLivre(q.id) : PA.LECONS_SEULES.includes(q.id) ? palierLecon(q) : bientot(q)).join("")}
     <details class="panel" data-k="memo"${ouverts.has("memo") ? " open" : ""}>
       <summary><h2>Mémo</h2><span class="tag soon">${pluriel(fiches.length, "fiche")}</span></summary>
       ${fiches.length ? `<ul class="fiches">${fiches.map(f => `<li>${esc(f)}</li>`).join("")}</ul>` : '<p class="sub">Chaque leçon terminée ajoute ici sa fiche réflexe.</p>'}
     </details>
     <button class="linkbtn" onclick="ouvrirParent()">Espace parent</button>
-    <p class="note">Mission Maths ${APP_VERSION} · lot 4a : repère, P6 et P7, leçons de P8, P10 et P11 ; révision du contrôle du 29/11 (G1 à G7).</p></div>`;
+    <p class="note">Mission Maths ${APP_VERSION} · lot B : base B2, carrés et racines ; lot 4a : repère, P6 et P7, leçons de P8, P10 et P11 ; révision G1 à G7.</p></div>`;
   suivrePanneaux();
 }
 
@@ -742,16 +749,17 @@ function memoriserFiche(f) { if (!f || !f.id) return; const fiches = LS.lire("mm
 /* Une seule notion nouvelle par séance (cadre d'attention). Revoir une leçon déjà faite reste toujours possible. */
 function notionBloquee(palier) {
   if (enEssai()) return false;
-  const p = PA.completerPalier(prog()[palier]);
+  const p = PA.completerPalier(prog()[palier], palier);
   return !p.fait.lecon && !!(SEANCE && SEANCE.leconNouvelle && SEANCE.leconNouvelle !== palier && !R.nouvelleSeanceRequise(SEANCE, Date.now()));
 }
-async function ouvrirLecon(palier, id) {
+async function ouvrirLecon(palier, id, garderReprise) {
   if (notionBloquee(palier)) { toast("Une seule nouvelle notion par séance. Celle-ci t'attend à la prochaine."); return; }
   let pack; try { pack = await chargerLecon(id); } catch (e) { toast("Leçon indisponible : vérifie ta connexion."); return; }
   activite();
-  if (!PA.completerPalier(prog()[palier]).fait.lecon && !enEssai()) { SEANCE.leconNouvelle = palier; LS.ecrire(LF("seance"), SEANCE); }
+  if (!PA.completerPalier(prog()[palier], palier).fait.lecon && !enEssai()) { SEANCE.leconNouvelle = palier; LS.ecrire(LF("seance"), SEANCE); }
   LC = Object.assign(L.preparer(pack), { palierId: palier, remed: false });
-  majReprise(repriseVide({ palier, section: "lecon", lecon: id }));
+  // D104 : la leçon B2 ouverte depuis une explication de P5 ne remplace pas le point de reprise : « Reprendre » ramène à l'exercice
+  if (!garderReprise) majReprise(repriseVide({ palier, section: "lecon", lecon: id }));
   aller("lecon");
 }
 function ouvrirRemediation(palier) {
@@ -762,8 +770,11 @@ function ouvrirRemediation(palier) {
   majReprise(repriseVide({ palier, section: "remedLecon" }));
   aller("lecon");
 }
+/* D104 (Kevin, 03/12) : sous une explication DELTA-SQ en P5, « Revoir B2 » ouvre la leçon B2 sans perdre l'exercice en cours. */
+const lienBaseHTML = code => { const b = X && PA.lienBases(X.palier, code); return b ? `<p><button class="btn ghost small" data-lien-base="${b}" onclick="revoirBase('${b}')">Revoir ${b} : ${esc(P.BASES.find(q => q.id === b).nom.toLowerCase())}</button></p>` : ""; };
+function revoirBase(id) { sauverReprise(); ouvrirLecon(id, PA.CONTENU[id].lecon, true); }
 function renderLecon() {
-  const l = LC, x = l.piege && l.piege.explication, fait = !l.remed && PA.completerPalier(prog()[l.palierId]).fait.lecon;
+  const l = LC, x = l.piege && l.piege.explication, fait = !l.remed && PA.completerPalier(prog()[l.palierId], l.palierId).fait.lecon;
   $("#app").innerHTML = `<div class="wrap">
     <div class="top"><h1>${esc(l.titre)}</h1><span class="pill">${l.remed ? "Mini-leçon" : "Leçon"} · ${l.duree} min</span></div>
     <section class="bloc"><h2><span class="num">1</span>L'idée</h2><p class="idee">${esc(l.idee)}</p></section>
@@ -913,7 +924,7 @@ function fbHTML() {
     <p>${esc(f.message || "Tape-la dans le champ, puis valide. Un exercice jumeau t'attend juste après.")}</p></div>`;
   const x = f.x;
   return `<div class="fb faux pop"><h3>${esc(x.titre)}</h3>
-    <p>${esc(x.bon)}</p><p>${esc(x.ou)}</p><p class="regle">${esc(x.regle)}</p>${x.suite ? `<p>${esc(x.suite)}</p>` : ""}
+    <p>${esc(x.bon)}</p><p>${esc(x.ou)}</p><p class="regle">${esc(x.regle)}</p>${x.suite ? `<p>${esc(x.suite)}</p>` : ""}${lienBaseHTML(x.code)}
     <p class="note">${f.variante === 2 ? "Autre façon de voir. " : ""}Corrige ta ligne, puis valide.</p></div>`;
 }
 function corrigeHTML(ouvert) {
@@ -1273,7 +1284,7 @@ function verdictHTML() {
 }
 function explicationHTML(l) {
   const x = A.expliquer(Q.type, l.diag, 1);
-  return `<div class="fb faux"><h3>${esc(x.titre)}</h3><p>${esc(x.bon)}</p><p>${esc(x.ou)}</p><p class="regle">${esc(x.regle)}</p>${x.suite ? `<p>${esc(x.suite)}</p>` : ""}
+  return `<div class="fb faux"><h3>${esc(x.titre)}</h3><p>${esc(x.bon)}</p><p>${esc(x.ou)}</p><p class="regle">${esc(x.regle)}</p>${x.suite ? `<p>${esc(x.suite)}</p>` : ""}${lienBaseHTML(x.code || l.code)}
     <div class="modele"><span class="etq">La ligne attendue</span><div class="mscroll">${maths(l.attendu)}</div></div></div>`;
 }
 
@@ -1395,7 +1406,7 @@ function renderBilan() {
   let titre, texte = "";
   if (sec === "examen") {
     titre = is.reussi ? "Palier " + id + " validé !" : "Examen : " + is.pct + " %";
-    texte = is.reussi ? is.pct + " % (" + is.pts + " points sur " + is.tot + "). Le palier suivant est ouvert."
+    texte = is.reussi ? is.pct + " % (" + is.pts + " points sur " + is.tot + ")." + (PA.estBase(id) ? " La base " + id + " est acquise." : " Le palier suivant est ouvert.")
       : is.pts + " points sur " + is.tot + " : il faut 80 %. " + (is.codes.length ? "Ce qui coince : " + is.codes.map(c => D.CATALOGUE[c].nom.toLowerCase()).join(" et ") + ". " : "") + "Mini-leçon, 4 exercices, puis un nouvel examen.";
   } else if (sec === "diagnostic") {
     titre = "Test diagnostic terminé";
@@ -1524,7 +1535,7 @@ function renderParent() {
   const erreurs = r && r.erreurs7j.length ? `<div class="tablewrap"><table><thead><tr><th>Erreur</th><th>Code</th><th>Fois</th></tr></thead><tbody>${r.erreurs7j.map(e => `<tr><td>${esc(D.CATALOGUE[e.code] ? D.CATALOGUE[e.code].nom : e.code)}<br><span class="note">${esc(D.CATALOGUE[e.code] ? D.CATALOGUE[e.code].exemple : "")}</span></td><td>${esc(e.code)}</td><td>${e.n}</td></tr>`).join("")}</tbody></table></div>` : '<p class="muted">Aucune erreur enregistrée sur les 7 derniers jours.</p>';
   const etapesFaites = (id, p) => PA.sections(id, p).filter(x => x.fait).map(x => PA.NOMS[x.id].toLowerCase()).join(", ");
   const paliers = `<div class="tablewrap"><table><thead><tr><th>Palier</th><th>Statut</th><th>Meilleur examen</th></tr></thead><tbody>
-      ${P.PALIERS.map(q => { const p = PA.completerPalier(S.paliers[q.id]), livre = PA.LIVRES.includes(q.id);
+      ${P.PALIERS.concat(P.BASES).map(q => { const p = PA.completerPalier(S.paliers[q.id], q.id), livre = PA.LIVRES.includes(q.id) || PA.BASES_LIVREES.includes(q.id);
         return `<tr><td>${q.id === "FINAL" ? "Final" : q.id} · ${esc(q.nom)}</td><td>${esc(P.STATUTS[p.statut])}${p.parDiagnostic ? " (par le diagnostic)" : ""}${PA.LECONS_SEULES.includes(q.id) && p.fait.lecon ? '<br><span class="note">Leçon lue</span>' : ""}${livre ? (etapesFaites(q.id, p) ? `<br><span class="note">Fait : ${esc(etapesFaites(q.id, p))}</span>` : "") + (p.remediation ? `<br><span class="note">Remédiation : ${esc(p.remediation.codes.map(c => D.CATALOGUE[c] ? D.CATALOGUE[c].nom : c).join(", ") || "pas à pas")}</span>` : "") : ' <span class="note">(contenu à venir)</span>'}</td><td>${p.meilleurExamen == null ? "—" : p.meilleurExamen + " %"}${p.examens ? `<br><span class="note">${pluriel(p.examens, "examen")}</span>` : ""}</td></tr>`; }).join("")}</tbody></table></div>`;
   const nAtt = FILE.taille(), nRej = FILE.rejets().length;
   $("#app").innerHTML = `<div class="wrap">
@@ -1588,7 +1599,7 @@ async function demarrerFamille(initial) {
   S = completer(S); LS.ecrire(LF("etat"), S);
   if (vue === "appairage" || vue === "pin") vue = "accueil";
   render();
-  Promise.all(PA.LIVRES.concat(PA.LECONS_SEULES).filter(id => PA.CONTENU[id].lecon).map(id => chargerLecon(PA.CONTENU[id].lecon).catch(() => null))).then(() => { if (vue === "accueil") render(); });
+  Promise.all(PA.LIVRES.concat(PA.LECONS_SEULES, PA.BASES_LIVREES).filter(id => PA.CONTENU[id].lecon).map(id => chargerLecon(PA.CONTENU[id].lecon).catch(() => null))).then(() => { if (vue === "accueil") render(); });
   await initSync();
   if (vue === "accueil" || vue === "parent") render(); else majPastille();
 }

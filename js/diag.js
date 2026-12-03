@@ -39,10 +39,12 @@
     "AIRE-2":    { nom: "Oubli du / 2", exemple: "aire = 24", reflexe: "Un triangle, c'est la moitié d'un rectangle.", lot: 4 },
     /* Ajouts validés le 25/11/2026 (lot express, D70). Le réflexe ne donne pas la valeur juste (D50). */
     "RAC-OUB":   { nom: "Racine oubliée", exemple: "AB² = 25 → AB = 25", reflexe: "La distance, c'est la racine du résultat.", actif: true, ajout: "2026-11-25" },
-    "HYPO":      { nom: "Hypoténuse mal repérée", exemple: "côté² = 10² + 6²", reflexe: "L'hypoténuse est en face de l'angle droit.", actif: true, ajout: "2026-11-25" }
+    "HYPO":      { nom: "Hypoténuse mal repérée", exemple: "côté² = 10² + 6²", reflexe: "L'hypoténuse est en face de l'angle droit.", actif: true, ajout: "2026-11-25" },
+    /* Lot B (D103, Kevin, 03/12) : la faute type de la distance et de Pythagore. */
+    "RAC-SOM":   { nom: "Racine coupée en morceaux", exemple: "√(3² + 4²) = 3 + 4", reflexe: "Sous la racine, on calcule tout d'abord : la racine vient en dernier.", actif: true, ajout: "2026-12-03" }
   };
   /* À égalité, le code le plus précis l'emporte : une faute de signe sur une parenthèse est toujours SIG-PAR. */
-  const PRIORITE = ["SIG-PAR", "DIST-PART", "RED-MIX", "TRANS-SIG", "DIV-INV", "SIG-REL", "A-UN", "ABC-SIG", "DELTA-SQ", "SOL-NB", "RAC-SQ", "HYPO", "PENTE-ORD", "AXE-INV", "RAC-OUB", "XY-INV", "ORD-INV", "M-ZERO", "M-MX", "B-SIG"];
+  const PRIORITE = ["SIG-PAR", "DIST-PART", "RED-MIX", "TRANS-SIG", "DIV-INV", "SIG-REL", "A-UN", "ABC-SIG", "DELTA-SQ", "SOL-NB", "RAC-SQ", "HYPO", "PENTE-ORD", "AXE-INV", "RAC-OUB", "RAC-SOM", "XY-INV", "ORD-INV", "M-ZERO", "M-MX", "B-SIG"];
   /* Doublons de structure, pas des coïncidences : un signe retourné sur un produit de parenthèse est aussi une faute de signe,
      un terme qui change de côté sans changer de signe aussi. Le code précis garde la réponse, SIG-REL la lâche. */
   const STRUCTUREL = [["SIG-PAR", "SIG-REL"], ["TRANS-SIG", "SIG-REL"]];

@@ -23,6 +23,13 @@
     { id: "P13", nom: "Trigonométrie", resume: "sin, cos, tan : un côté ou un angle, en degrés." },
     { id: "FINAL", nom: "Examen blanc", resume: "5 exercices, 50 minutes, démarche exigée." }
   ];
+  /* Lot B (D86, D102) : les paliers de bases, hors chaîne. Ils ne bloquent rien et rien ne les bloque : toujours « en cours » au départ.
+     Valider l'un d'eux ne change ni le palier actuel ni le palier suivant de la chaîne. */
+  const BASES = [
+    { id: "B2", nom: "Carrés et racines", resume: "Le carré d'un négatif, Δ, la racine exacte ou au centième." },
+    { id: "B1", nom: "Fractions", resume: "Simplifier, le signe d'une fraction, fraction et décimal." }
+  ];
+  const estBase = id => BASES.some(b => b.id === id);
   const STATUTS = { verrouille: "Verrouillé", en_cours: "En cours", valide: "Validé", a_consolider: "À consolider" };
   const PARCOURS = ["lecon", "guide", "semi", "seul", "examen"];         // l'ordre d'un palier
   const NOMS_PARCOURS = { lecon: "Leçon", guide: "Série guidée", semi: "Série semi-guidée", seul: "Série seul", examen: "Examen de palier" };
@@ -32,6 +39,7 @@
   function etatInitial() {
     const o = {};
     PALIERS.forEach((p, i) => { o[p.id] = { statut: i === 0 ? "en_cours" : "verrouille", meilleurExamen: null, valideLe: null, echecsRevision: 0, fait: {} }; });
+    BASES.forEach(b => { o[b.id] = { statut: "en_cours", meilleurExamen: null, valideLe: null, echecsRevision: 0, fait: {} }; });
     return o;
   }
   /* 80 % ou plus : calcul exact, pour que 79 % ne passe jamais par arrondi. */
@@ -44,13 +52,16 @@
 
   /* Résultat d'un examen de palier : renvoie un nouvel état, sans modifier l'ancien. */
   function apresExamen(paliers, id, points, total, maintenant) {
-    const o = JSON.parse(JSON.stringify(paliers)), p = o[id];
+    const o = JSON.parse(JSON.stringify(paliers));
+    // une base est toujours ouverte, même absente d'une progression écrite avant le lot B
+    if (estBase(id) && (!o[id] || o[id].statut === "verrouille")) o[id] = Object.assign({ meilleurExamen: null, valideLe: null, echecsRevision: 0, fait: {} }, o[id], { statut: "en_cours" });
+    const p = o[id];
     if (!p || p.statut === "verrouille") return o;                        // on ne valide pas un palier fermé
     const pct = pourcent(points, total);
     if (p.meilleurExamen == null || pct > p.meilleurExamen) p.meilleurExamen = pct;
     if (reussi(points, total)) {
       p.statut = "valide"; p.valideLe = p.valideLe || maintenant; p.echecsRevision = 0;
-      const suivant = PALIERS[idx(id) + 1];
+      const suivant = idx(id) >= 0 ? PALIERS[idx(id) + 1] : null;     // une base n'ouvre rien
       if (suivant && o[suivant.id].statut === "verrouille") o[suivant.id].statut = "en_cours";
     }
     return o;
@@ -74,6 +85,6 @@
     return ordre.find(s => !(fait && fait[s])) || null;
   }
 
-  MM.progression = { PALIERS, STATUTS, PARCOURS, NOMS_PARCOURS, SEUIL, etatInitial, reussi, pourcent, apresExamen, apresRevision, palierActuel, sectionSuivante };
+  MM.progression = { PALIERS, BASES, estBase, STATUTS, PARCOURS, NOMS_PARCOURS, SEUIL, etatInitial, reussi, pourcent, apresExamen, apresRevision, palierActuel, sectionSuivante };
   if (typeof module !== "undefined" && module.exports) module.exports = MM;
 })(typeof globalThis !== "undefined" ? globalThis : this);

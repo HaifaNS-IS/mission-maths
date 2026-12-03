@@ -256,12 +256,12 @@ const code = async (page, chiffres) => { for (const k of chiffres) await page.ge
     vrai(!/Appareil parent/.test(await pe.textContent("#app")));
     egal(JSON.stringify(await pe.evaluate(() => JSON.parse(localStorage.getItem("mm.famille")))), JSON.stringify({ cle: CLE, role: "eleve" }));
   });
-  await verif("accueil : révision du 29/11 (7 fiches), 15 paliers + mémo repliés, seul le palier en cours (P0) ouvert", async () => {
+  await verif("accueil : révision du 29/11 (7 fiches), bases (B2, B1), 15 paliers + mémo repliés, seul le palier en cours (P0) ouvert", async () => {
     const etat = await pe.$$eval("#app details.panel", ds => ds.map(d => [d.dataset.k, d.open]));
-    egal(etat.length, 24); egal(etat.slice(0, 8).map(([k]) => k).join(), "rev,G1,G2,G3,G4,G5,G6,G7"); egal(etat.filter(([, o]) => o).map(([k]) => k).join(), "P0");
+    egal(etat.length, 27); egal(etat.slice(8, 11).map(([k]) => k).join(), "bases,B2,B1"); egal(etat.slice(0, 8).map(([k]) => k).join(), "rev,G1,G2,G3,G4,G5,G6,G7"); egal(etat.filter(([, o]) => o).map(([k]) => k).join(), "P0");
   });
   await verif("Tout déplier puis Tout replier", async () => {
-    await pe.getByRole("button", { name: "Tout déplier" }).tap(); egal(await pe.$$eval("#app details.panel", ds => ds.filter(d => d.open).length), 24);
+    await pe.getByRole("button", { name: "Tout déplier" }).tap(); egal(await pe.$$eval("#app details.panel", ds => ds.filter(d => d.open).length), 27);
     await pe.getByRole("button", { name: "Tout replier" }).tap(); egal(await pe.$$eval("#app details.panel", ds => ds.filter(d => d.open).length), 0);
     await pe.getByRole("button", { name: "Tout déplier" }).tap();
   });
@@ -867,7 +867,113 @@ const code = async (page, chiffres) => { for (const k of chiffres) await page.ge
     const t = await pe.textContent("details[data-k='P5']");
     if (avant) { vrai(/Ouvert pour le contrôle du 29\/11/.test(t) && !/Fermé/i.test(await pe.textContent("details[data-k='P5'] > summary")), t); egal(await pe.locator("details[data-k='P5'] .etape").count() > 0, true);
       await pe.locator("details[data-k='P5'] .etape", { hasText: "Série guidée" }).tap(); egal(await pe.evaluate(() => vue + " " + X.palier), "exo P5"); await pe.tap("#bRetour"); }
-    else vrai(/S'ouvre quand le palier/.test(t), t);
+    else vrai(/Les séries s'ouvrent quand le palier d'avant est validé/.test(t), t);      // après le 29/11 : la leçon reste ouverte (D85), pas les séries
+  });
+  /* ================= lot B : base B2, carrés et racines (D102 à D105) ================= */
+  /* La dernière ligne du corrigé de l'étape en cours, sans le nom : ce que l'élève taperait (calculé par le moteur). */
+  const FIN_ETAPE = () => { const e = Q.etapes[Q.k], l = Q.exo.corrige.filter(x => x.id === e.id).pop().ligne, t = l.startsWith(e.prefixe) ? l.slice(e.prefixe.length) : l;
+    return (e.sorte === "racine" ? t.split(/[=≈]/).pop().trim() : t).replace(/−/g, "-"); };
+  await verif("D102 : chez l'élève, panneau « Bases » ouvert, B2 en cours sans rien bloquer, B1 à venir ; P3 reste le palier actuel", async () => {
+    await pe.evaluate(() => { SEANCE.leconNouvelle = null; aller("accueil"); });
+    const avant = await pe.evaluate(() => P.palierActuel(prog()));
+    await ouvrirPalier(pe, "bases");
+    const t = await pe.textContent("details[data-k='bases']");
+    vrai(/Carrés et racines/.test(t) && /Fractions/.test(t) && /Bientôt/.test(t), t.slice(0, 300));
+    await ouvrirPalier(pe, "B2");
+    vrai(/En cours/.test(await pe.textContent("details[data-k='B2'] > summary")), "B2 pas en cours");
+    egal(await pe.locator("details[data-k='B2'] .etape").count(), 5);
+    egal(await pe.evaluate(() => P.palierActuel(prog())), avant);
+    vrai(await pasDeDefilementHorizontal(pe)); egal((await petitsBoutons(pe)).join(" | "), "");
+    await pe.screenshot({ path: SHOTS + "/11-bases-accueil.png", fullPage: true });
+  });
+  await verif("leçon B2 : l'exemple est un Δ avec b négatif, le piège −b² sans parenthèses, la fiche va au Mémo", async () => {
+    await pe.locator("details[data-k='B2'] .etape", { hasText: "Leçon" }).tap();
+    await attendre(() => pe.evaluate(() => vue === "lecon"), 5000, "leçon B2");
+    egal(await pe.textContent("h1"), "Carrés et racines");
+    const piege = await pe.textContent(".bloc.piege");
+    vrai(/Δ = −11² − 4 × 1 × 10/.test(piege) && /Δ = 121 − 40/.test(piege), piege);
+    vrai(await pasDeDefilementHorizontal(pe));
+    await pe.screenshot({ path: SHOTS + "/11-lecon-b2.png", fullPage: true });
+  });
+  await verif("B2 guidé, Δ : −11² tapé → DELTA-SQ sans la valeur juste ; puis 3 lignes au clavier maths ; énoncé et champ visibles", async () => {
+    await exoP(pe, "B2", "guide", "car", 3, 34);
+    egal(await pe.evaluate(() => Q.exo.enonce + " | " + Q.etapes.map(e => e.id).join()), "a = 1 ; b = −11 ; c = 10 | c");
+    egal(await pe.textContent(".saisie .pre"), "Δ =");
+    await ligne(pe, "-11²-4×1×10"); egal(await titreFb(pe), "(−b)² ou −b mal calculé");
+    vrai(!/121|81/.test(await pe.textContent("#fb")), "valeur juste donnée : " + await pe.textContent("#fb"));
+    egal(await pe.locator("#fb [data-lien-base]").count(), 0, "lien « Revoir B2 » hors P5");
+    await vider(pe); await ligne(pe, "(-11)²-4×1×10");
+    vrai(/en cours/.test(await pe.textContent("#lignes")), "ligne en cours");
+    const b = await boites(pe); vrai(visible(b.enonce, b.hauteur) && visible(b.champ, b.hauteur) && b.champ.bas <= b.clavier.haut + 1, JSON.stringify(b));
+    await ligne(pe, "121-40"); await ligne(pe, "81");
+    vrai(await pe.evaluate(() => Q.fini), "Δ pas accepté");
+    await pe.screenshot({ path: SHOTS + "/11-b2-delta.png" });
+  });
+  await verif("B2, racine d'un non-carré (D105) : √41 seul → l'arrondi est demandé ; 6,40 accepté", async () => {
+    await suite(pe).catch(() => {});
+    await exoP(pe, "B2", "semi", "rac", 2, 7);
+    const R = await pe.evaluate(() => Q.exo.valeurs.R);
+    await ligne(pe, "√" + R);
+    vrai(/arrondie au centième/.test(await pe.textContent("#fb")), await pe.textContent("#fb"));
+    vrai(!(await pe.evaluate(() => Q.fini)), "√R seul finit l'exercice");
+    await ligne(pe, (Math.round(Math.sqrt(Number(R)) * 100) / 100).toFixed(2).replace(".", ","));
+    vrai(await pe.evaluate(() => Q.fini), "arrondi refusé");
+  });
+  await verif("B2, √(a² + b²) d'un coup : a + b → racine coupée en morceaux (RAC-SOM, D103), sans la valeur juste", async () => {
+    await suite(pe).catch(() => {});
+    await exoP(pe, "B2", "semi", "rac", 4, 3);
+    const [a, b2] = await pe.evaluate(() => Q.exo.etapes[0].somme);
+    await ligne(pe, a + "+" + b2); egal(await titreFb(pe), "Racine coupée en morceaux");
+    const r = Math.sqrt(a * a + b2 * b2);
+    vrai(!new RegExp("(^|[^0-9])" + r + "([^0-9]|$)").test(await pe.textContent("#fb")), "valeur juste donnée : " + await pe.textContent("#fb"));
+    await vider(pe); await ligne(pe, String(r));
+    vrai(await pe.evaluate(() => Q.fini), "racine juste refusée");
+  });
+  await verif("examen B2 : 10 questions, 1 point chacune ; 10/10 → B2 validé, la chaîne et le palier actuel ne bougent pas", async () => {
+    await suite(pe).catch(() => {});
+    const avant = await pe.evaluate(() => [P.palierActuel(prog()), JSON.stringify(prog().P3), S.eleve.palierActuel].join(" | "));
+    await pe.evaluate(() => { const o = clone(prog()); o.B2 = PA.completerPalier(o.B2, "B2"); Object.assign(o.B2.fait, { lecon: true, guide: true, semi: true, seul: true }); ecrirePaliers(o); aller("accueil"); });
+    await pe.evaluate(() => lancer("B2", "examen"));
+    egal(await pe.evaluate(() => X.exos.length + " " + Q.mode), "10 controle");
+    for (let i = 0; i < 10; i++) {
+      for (let k = 0; k < 4 && !(await pe.evaluate(() => Q.fini)); k++) await ligne(pe, await pe.evaluate(FIN_ETAPE));
+      vrai(await pe.evaluate(() => Q.fini), "question " + (i + 1) + " pas finie");
+      await suite(pe);
+    }
+    egal(await pe.textContent("h1"), "Palier B2 validé !");
+    vrai(/La base B2 est acquise/.test(await pe.textContent("#app")), "bilan");
+    const b2 = await attendre(async () => { const d = await lireBase("suivi/app"); return d && d.paliers && d.paliers.B2 && d.paliers.B2.statut === "valide" ? d.paliers.B2 : null; }, 8000, "B2 validé dans la base");
+    egal(b2.meilleurExamen, 100);
+    egal(await pe.evaluate(() => [P.palierActuel(prog()), JSON.stringify(prog().P3), S.eleve.palierActuel].join(" | ")), avant);
+    await pe.screenshot({ path: SHOTS + "/11-b2-examen.png" });
+  });
+  await verif("D104 : en P5, sous l'explication DELTA-SQ, « Revoir B2 » ouvre la leçon B2 ; « Reprendre » ramène à l'exercice de P5", async () => {
+    await pp.evaluate(() => aller("accueil"));
+    await exoP(pp, "P5", "guide", "eq2ref", 1, 0);
+    await etapeJuste(pp);
+    egal(await pp.evaluate(() => Q.etapes[Q.k].id), "delta");
+    await ligne(pp, "-13²-4×1×30"); egal(await titreFb(pp), "(−b)² ou −b mal calculé");
+    const lien = pp.locator("#fb [data-lien-base='B2']");
+    egal(await lien.count(), 1);
+    vrai(/Revoir B2/.test(await lien.textContent()), await lien.textContent());
+    await pp.screenshot({ path: SHOTS + "/11-p5-lien-b2.png" });
+    const avant = await pp.evaluate(() => [X.palier, Q.etapes[Q.k].id, Q.journal.length].join(" | "));
+    await lien.tap();
+    await attendre(() => pp.evaluate(() => vue === "lecon"), 5000, "leçon B2 depuis P5");
+    egal(await pp.textContent("h1"), "Carrés et racines");
+    await pp.tap("#bRetour");
+    await attendre(() => pp.evaluate(() => vue === "accueil"), 5000, "accueil");
+    await pp.tap("#bReprendre");
+    egal(await pp.evaluate(() => [X.palier, Q.etapes[Q.k].id, Q.journal.length].join(" | ")), avant);
+    await pp.tap("#bRetour").catch(() => {});
+  });
+  await verif("parent : la base B2 dans le tableau des paliers, validée à 100 %", async () => {
+    await pp.evaluate(() => aller("accueil"));
+    await pp.getByRole("button", { name: "Espace parent" }).tap();
+    if (await pp.evaluate(() => vue === "pin")) await code(pp, "1986");
+    const ligneB2 = await attendre(() => pp.evaluate(() => { const tr = [...document.querySelectorAll("tr")].find(t => /B2 · Carrés et racines/.test(t.textContent)); return tr ? tr.textContent : null; }), 8000, "ligne B2");
+    vrai(/Validé/.test(ligneB2) && /100 %/.test(ligneB2), ligneB2);
+    await pp.evaluate(() => aller("accueil"));
   });
   /* ================= clé oubliée, lien abîmé, refus de la base ================= */
   await verif("clé oubliée sur le téléphone de l'élève : écran d'appairage, puis lien rouvert → rien de perdu", async () => {

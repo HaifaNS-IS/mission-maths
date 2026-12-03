@@ -16,7 +16,7 @@ function explicationValable(x, code) {
 }
 
 test("catalogue : les 17 codes du cahier des charges + CALC (validé le 15/11) + PRIO (validé le 23/11) + SOL-NB et A-UN (validés le 24/11), chacun avec nom, exemple et réflexe", () => {
-  const AJOUTS = ["CALC", "PRIO", "SOL-NB", "A-UN", "RAC-OUB", "HYPO"];
+  const AJOUTS = ["CALC", "PRIO", "SOL-NB", "A-UN", "RAC-OUB", "HYPO", "RAC-SOM"];            // RAC-SOM : lot B, D103 (03/12)
   egal(Object.keys(D.CATALOGUE).sort().join(), CODES_CDC.concat(AJOUTS).sort().join());
   for (const c of CODES_CDC.concat(AJOUTS)) { const k = D.CATALOGUE[c]; vrai(k.nom && k.exemple && k.reflexe, c); vrai(mots(k.reflexe) < 15, c); vrai(k.actif || k.lot >= 3, c + " : ni actif ni planifié"); }
   egal(Object.keys(D.CATALOGUE).filter(c => D.CATALOGUE[c].actif).sort().join(), ACTIFS.concat(ACTIFS_P5, ACTIFS_GEO, ACTIFS_4A, AJOUTS).sort().join());

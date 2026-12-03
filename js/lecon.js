@@ -15,7 +15,7 @@
   function valider(pack) {
     const e = [], l = pack && pack.lecon;
     if (!pack || typeof pack !== "object") return ["pack illisible"];
-    if (!/^LECO-N\d{2}-[A-Z]$/.test(pack.pack_id || "")) e.push("pack_id au format LECO-N01-A attendu");
+    if (!/^LECO-[NB]\d{2}-[A-Z]$/.test(pack.pack_id || "")) e.push("pack_id au format LECO-N01-A (ou LECO-B02-A pour une base) attendu");
     for (const f of ["palier", "version", "source", "verifie_le", "statut"]) if (!pack[f]) e.push("champ " + f + " manquant");
     if (!l) return e.concat("champ lecon manquant");
     for (const f of ["id", "titre", "idee"]) if (!l[f]) e.push("lecon." + f + " manquant");

@@ -1,0 +1,40 @@
+{
+  "pack_id": "LECO-B02-A",
+  "categorie": "lecon",
+  "palier": "B2",
+  "niveau": 2,
+  "version": "1.0",
+  "source": "Mission Maths, lot B : leçon de la base B2 (carrés et racines)",
+  "verifie_le": "2026-12-03",
+  "statut": "vérifié (script)",
+  "lecon": {
+    "id": "carres-racines",
+    "titre": "Carrés et racines",
+    "duree_min": 4,
+    "idee": "Un carré, c'est un nombre fois lui-même ; la racine fait le chemin retour.",
+    "exemple": {
+      "gen": "car",
+      "niveau": 3,
+      "graine": 34
+    },
+    "piege": {
+      "code": "DELTA-SQ",
+      "parade": "Un négatif au carré : entre parenthèses, et le résultat est positif."
+    },
+    "a_toi": [
+      {
+        "gen": "car",
+        "niveau": 2
+      },
+      {
+        "gen": "rac",
+        "niveau": 1
+      }
+    ],
+    "fiche": {
+      "id": "F-B2-CARRE",
+      "texte": "Carré d'un négatif : parenthèses d'abord, le résultat est positif."
+    }
+  },
+  "questions": []
+}

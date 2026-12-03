@@ -1,5 +1,5 @@
 {
-  "version_lecons": "2026.11.25",
+  "version_lecons": "2026.12.03",
   "lecons": [
     {
       "pack_id": "LECO-N01-A",
@@ -60,6 +60,12 @@
       "palier": "P11",
       "version": "1.0",
       "fichier": "lecons/LECO-N11-A.json"
+    },
+    {
+      "pack_id": "LECO-B02-A",
+      "palier": "B2",
+      "version": "1.0",
+      "fichier": "lecons/LECO-B02-A.json"
     }
   ]
 }

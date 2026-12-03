@@ -7,7 +7,7 @@
 (function (G) {
   "use strict";
   const MM = G.MM || (G.MM = {});
-  if (typeof require === "function") { if (!MM.progression) require("./progression.js"); if (!MM.gen) require("./gen/algebre.js"); if (!MM.second) require("./gen/second.js"); if (!MM.affine || !MM.gen.def("lire")) require("./gen/affine.js"); }
+  if (typeof require === "function") { if (!MM.progression) require("./progression.js"); if (!MM.gen) require("./gen/algebre.js"); if (!MM.second) require("./gen/second.js"); if (!MM.affine || !MM.gen.def("lire")) require("./gen/affine.js"); if (!MM.gen.def("car")) require("./gen/bases.js"); }
   const P = MM.progression;
   const s = (gen, niveau) => ({ gen, niveau });
   const serie = (...l) => l.map(([g, n]) => s(g, n));
@@ -61,7 +61,13 @@
     /* Lot 4a (D83) : la leçon seule ; séries et examens au lot 4b (reprise de G1 à G5). */
     P8: { lecon: "LECO-N08-A" },
     P10: { lecon: "LECO-N10-A" },
-    P11: { lecon: "LECO-N11-A" }
+    P11: { lecon: "LECO-N11-A" },
+    /* Lot B (D102) : B2 carrés et racines, hors chaîne. Examen : 10 questions, 1 point chacune (note du lot B, section B). */
+    B2: { lecon: "LECO-B02-A",
+      guide: serie(["car", 1], ["car", 2], ["car", 2], ["car", 3], ["rac", 1], ["rac", 3]),
+      semi: serie(["car", 2], ["car", 2], ["car", 3], ["rac", 1], ["rac", 2], ["rac", 4]),
+      seul: serie(["car", 2], ["car", 3], ["car", 3], ["rac", 2], ["rac", 4], ["rac", 1]),
+      examen: serie(["car", 1], ["car", 2], ["car", 3], ["rac", 1], ["car", 2], ["rac", 2], ["car", 3], ["rac", 4], ["car", 1], ["rac", 1]) }
   };
   /* Lot express (contrôle du 29/11, D69) : une révision G1 à G6 hors paliers, ouverte d'office, sans leçon ni examen.
      Chaque fiche : la méthode (formule + exercice de la prof corrigé), une série avec aide, une série sans aide (corrigé à la fin). */
@@ -78,11 +84,16 @@
   for (const g of REVISION) if (!g.trigo) CONTENU[g.id] = { guide: g.guide, seul: g.seul };
   const LIVRES = ["P0", "P1", "P2", "P3", "P4", "P5", "P6", "P7"];
   const LECONS_SEULES = ["P8", "P10", "P11"];
+  /* Lot B : les bases livrées (B1 suivra), toujours ouvertes (D102). */
+  const BASES_LIVREES = ["B2"];
+  const estBase = id => P.estBase(id);
+  /* D104 (Kevin, 03/12) : sous une explication DELTA-SQ en P5, un lien « Revoir B2 ». Ailleurs, rien. */
+  const lienBases = (palier, code) => palier === "P5" && code === "DELTA-SQ" && BASES_LIVREES.includes("B2") ? "B2" : null;
   /* D85 (Kevin, 25/11) : une leçon s'ouvre toujours, même palier fermé (lire ne valide rien). */
   const leconOuverte = id => !!(CONTENU[id] && CONTENU[id].lecon);
   /* D81-D82-D85 : séries de P1 à P7 ouvertes d'office jusqu'au contrôle du 29/11 inclus ; ensuite, la progression normale. */
   const OUVERT_JUSQUA = { P1: "2026-11-29", P2: "2026-11-29", P3: "2026-11-29", P4: "2026-11-29", P5: "2026-11-29", P6: "2026-11-29", P7: "2026-11-29" };
-  const ouvertDoffice = (id, jour) => !!OUVERT_JUSQUA[id] && String(jour) <= OUVERT_JUSQUA[id];
+  const ouvertDoffice = (id, jour) => estBase(id) || (!!OUVERT_JUSQUA[id] && String(jour) <= OUVERT_JUSQUA[id]);
   const SECTIONS = ["lecon", "guide", "semi", "seul", "examen"];
   const NOMS = { diagnostic: "Test diagnostic", lecon: "Leçon", guide: "Série guidée", semi: "Série semi-guidée", seul: "Série seul", examen: "Examen de palier",
     remedLecon: "Mini-leçon ciblée", remed: "Série de remédiation" };
@@ -104,19 +115,22 @@
     "B-SIG": "Entoure le nombre seul avec le signe juste devant.",
     "ORD-INV": "Avant de lire m, réécris l'équation : le terme en x d'abord.",
     "M-ZERO": "Pas de x dans l'équation : la droite est plate.",
+    "RAC-OUB": "La formule commence par √ : finis toujours par la racine.",
+    "RAC-SOM": "Sous la racine d'abord : un seul nombre, puis sa racine.",
     "CALC": "Pose chaque calcul au brouillon, un à la fois."
   };
 
   /* ---------- état d'un palier (champs ajoutés au lot 2) ---------- */
-  function completerPalier(p) {
-    const o = Object.assign({ statut: "verrouille", meilleurExamen: null, valideLe: null, echecsRevision: 0, fait: {}, examens: 0, remediation: null, parDiagnostic: false }, p);
+  function completerPalier(p, id) {
+    const o = Object.assign({ statut: id && estBase(id) ? "en_cours" : "verrouille", meilleurExamen: null, valideLe: null, echecsRevision: 0, fait: {}, examens: 0, remediation: null, parDiagnostic: false }, p);
     if (!o.fait || typeof o.fait !== "object") o.fait = {};
+    if (id && estBase(id) && o.statut === "verrouille") o.statut = "en_cours";        // D102 : une base n'est jamais fermée
     return o;
   }
   const examenOuvert = p => !!(p.fait.guide && p.fait.semi && p.fait.seul) && (!p.remediation || !!(p.remediation.fait && p.remediation.fait.remed));
   /* Les sections d'un palier, dans l'ordre, avec ce qui est fait et ce qui est ouvert. */
   function sections(id, p) {
-    p = completerPalier(p);
+    p = completerPalier(p, id);
     if (id === "P0") return [{ id: "diagnostic", fait: p.statut === "valide", ouvert: p.statut !== "valide" }];
     const out = SECTIONS.filter(x => x !== "examen").map(x => ({ id: x, fait: !!p.fait[x], ouvert: true }));
     if (p.remediation) for (const x of ["remedLecon", "remed"]) out.push({ id: x, fait: !!(p.remediation.fait && p.remediation.fait[x]), ouvert: true, codes: p.remediation.codes });
@@ -125,7 +139,7 @@
   }
   /* « Section suivante » dans un palier : le premier contenu pas fait et ouvert. null si le palier est validé. */
   function sectionSuivante(id, p) {
-    p = completerPalier(p);
+    p = completerPalier(p, id);
     if (p.statut === "valide" || p.statut === "verrouille") return null;
     const l = sections(id, p);
     const r = l.find(x => !x.fait && x.ouvert && x.id !== "examen");
@@ -145,7 +159,7 @@
   /* Résultat d'un examen de palier : validation (80 %) ou remédiation. */
   function apresExamenPalier(paliers, id, points, total, lignes, maintenant) {
     let o = P.apresExamen(paliers, id, points, total, maintenant);
-    o[id] = completerPalier(o[id]);
+    o[id] = completerPalier(o[id], id);
     o[id].examens = (o[id].examens || 0) + 1;
     if (o[id].statut === "valide") o[id].remediation = null;
     else o[id].remediation = { codes: codesDominants(lignes), fait: {} };
@@ -212,7 +226,7 @@
     return sans;
   }
 
-  MM.parcours = { CONTENU, REVISION, LIVRES, LECONS_SEULES, OUVERT_JUSQUA, leconOuverte, ouvertDoffice, SECTIONS, NOMS, PARADES, completerPalier, sections, sectionSuivante, examenOuvert, codesDominants,
+  MM.parcours = { CONTENU, REVISION, LIVRES, LECONS_SEULES, BASES_LIVREES, estBase, lienBases, OUVERT_JUSQUA, leconOuverte, ouvertDoffice, SECTIONS, NOMS, PARADES, completerPalier, sections, sectionSuivante, examenOuvert, codesDominants,
     apresExamenPalier, apresDiagnostic, specsRemediation, packRemediation };
   if (typeof module !== "undefined" && module.exports) module.exports = MM;
 })(typeof globalThis !== "undefined" ? globalThis : this);
