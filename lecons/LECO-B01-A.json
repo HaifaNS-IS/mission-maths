@@ -1,0 +1,40 @@
+{
+  "pack_id": "LECO-B01-A",
+  "categorie": "lecon",
+  "palier": "B1",
+  "niveau": 2,
+  "version": "1.0",
+  "source": "Mission Maths, lot B : leçon de la base B1 (fractions)",
+  "verifie_le": "2026-12-03",
+  "statut": "vérifié (script)",
+  "lecon": {
+    "id": "fractions",
+    "titre": "Fractions",
+    "duree_min": 4,
+    "idee": "Une fraction est une division ; on simplifie haut et bas par le même nombre.",
+    "exemple": {
+      "gen": "frac",
+      "niveau": 2,
+      "graine": 5
+    },
+    "piege": {
+      "code": "SIG-REL",
+      "parade": "Moins divisé par moins donne plus ; un seul moins donne moins."
+    },
+    "a_toi": [
+      {
+        "gen": "frac",
+        "niveau": 1
+      },
+      {
+        "gen": "fdec",
+        "niveau": 1
+      }
+    ],
+    "fiche": {
+      "id": "F-B1-FRAC",
+      "texte": "Fraction : on divise le haut et le bas par le même nombre."
+    }
+  },
+  "questions": []
+}

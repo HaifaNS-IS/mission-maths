@@ -266,39 +266,39 @@ input[type=text],input[type=date]{font:inherit;color:var(--ink);background:var(-
 </div>
 <div id="toast" class="hidden" role="status"></div>
 
-<script src="js/fraction.js?v=0.7.0"></script>
-<script src="js/expr.js?v=0.7.0"></script>
-<script src="js/saisie.js?v=0.7.0"></script>
-<script src="js/etapes.js?v=0.7.0"></script>
-<script src="js/diag.js?v=0.7.0"></script>
-<script src="js/outils.js?v=0.7.0"></script>
-<script src="js/nombres.js?v=0.7.0"></script>
-<script src="js/gen/algebre.js?v=0.7.0"></script>
-<script src="js/gen/nombres.js?v=0.7.0"></script>
-<script src="js/second.js?v=0.7.0"></script>
-<script src="js/gen/second.js?v=0.7.0"></script>
-<script src="js/geo.js?v=0.7.0"></script>
-<script src="js/gen/geo.js?v=0.7.0"></script>
-<script src="js/gen/bases.js?v=0.7.0"></script>
-<script src="js/trigo.js?v=0.7.0"></script>
-<script src="js/repere.js?v=0.7.0"></script>
-<script src="js/affine.js?v=0.7.0"></script>
-<script src="js/gen/affine.js?v=0.7.0"></script>
-<script src="js/aide.js?v=0.7.0"></script>
-<script src="js/lecon.js?v=0.7.0"></script>
-<script src="js/progression.js?v=0.7.0"></script>
-<script src="js/parcours.js?v=0.7.0"></script>
-<script src="js/rapport.js?v=0.7.0"></script>
-<script src="js/file.js?v=0.7.0"></script>
-<script src="js/config.js?v=0.7.0"></script>
-<script src="js/base.js?v=0.7.0"></script>
+<script src="js/fraction.js?v=0.7.1"></script>
+<script src="js/expr.js?v=0.7.1"></script>
+<script src="js/saisie.js?v=0.7.1"></script>
+<script src="js/etapes.js?v=0.7.1"></script>
+<script src="js/diag.js?v=0.7.1"></script>
+<script src="js/outils.js?v=0.7.1"></script>
+<script src="js/nombres.js?v=0.7.1"></script>
+<script src="js/gen/algebre.js?v=0.7.1"></script>
+<script src="js/gen/nombres.js?v=0.7.1"></script>
+<script src="js/second.js?v=0.7.1"></script>
+<script src="js/gen/second.js?v=0.7.1"></script>
+<script src="js/geo.js?v=0.7.1"></script>
+<script src="js/gen/geo.js?v=0.7.1"></script>
+<script src="js/gen/bases.js?v=0.7.1"></script>
+<script src="js/trigo.js?v=0.7.1"></script>
+<script src="js/repere.js?v=0.7.1"></script>
+<script src="js/affine.js?v=0.7.1"></script>
+<script src="js/gen/affine.js?v=0.7.1"></script>
+<script src="js/aide.js?v=0.7.1"></script>
+<script src="js/lecon.js?v=0.7.1"></script>
+<script src="js/progression.js?v=0.7.1"></script>
+<script src="js/parcours.js?v=0.7.1"></script>
+<script src="js/rapport.js?v=0.7.1"></script>
+<script src="js/file.js?v=0.7.1"></script>
+<script src="js/config.js?v=0.7.1"></script>
+<script src="js/base.js?v=0.7.1"></script>
 <script>
 "use strict";
 /* Mission Maths — écrans, navigation, synchro. Issu de Mission Logique v0.1.1 (synchro, espace parent à code, panneaux dépliables).
    Lot 1 bis : site statique (GitHub Pages), base Firebase, appairage par clé de famille (lien élève, lien parent).
    Lot 2 : paliers P0 à P4, échelle d'aide (D37 à D40), examen de palier, remédiation, diagnostic, cadre d'attention.
    Lot 3 : palier P5 (second degré) : a, b, c en trois cases, Δ, nombre de solutions, √Δ, x₁ et x₂, jugés à partir de SES valeurs. */
-const APP_VERSION = "0.7.0";
+const APP_VERSION = "0.7.1";
 const RACINE = "suivi/app";                         // sous familles/<clé>/ : espace commun aux appareils de la famille
 const PIN_DEFAUT = "48a126798de6eb4e6312ca9a21493040ae7526d622e7d4a94baf1415000b528a";
 const E = MM.expr, T = MM.etapes, D = MM.diag, GEN = MM.gen, P = MM.progression, R = MM.rapport, O = MM.outils, L = MM.lecon;
@@ -586,6 +586,7 @@ const DETAIL = {
   P5: { guide: "a, b, c · puis Δ · puis une équation entière", semi: "3 équations · Δ, puis les solutions", seul: "3 équations · étapes sans aide, corrigé à la fin", examen: "5 équations · 80 % pour passer" },
   P6: { guide: "6 points · lire, puis placer au doigt", semi: "4 points · le point directement", seul: "6 points · sans aide, corrigé à la fin", examen: "5 points à placer, 5 à lire · 80 % pour passer" },
   P7: { guide: "5 droites · m, b, l'axe, le sens · tracer", semi: "4 droites · une à tracer", seul: "4 droites · sans aide, corrigé à la fin", examen: "le tableau de l'ex. 3a · 80 % pour passer" },
+  B1: { guide: "6 calculs · simplifier, le signe, la pente, le décimal", semi: "6 calculs · avec l'arrondi au centième", seul: "6 calculs · sans aide, corrigé à la fin", examen: "10 questions · 80 % pour valider" },
   B2: { guide: "6 calculs · carrés, Δ, racines · chaque ligne vérifiée", semi: "6 calculs · avec l'arrondi à la calculatrice", seul: "6 calculs · sans aide, corrigé à la fin", examen: "10 questions · 80 % pour valider" }
 };
 /* P8, P10, P11 (lot 4a) : la leçon seule ; en attendant leurs séries, la révision du 29/11 entraîne la même chose. */
@@ -637,7 +638,7 @@ function renderAccueil() {
   };
   /* Lot B (D102) : les bases, hors chaîne, toujours ouvertes ; B1 suit. */
   const bases = () => `<details class="panel" data-k="bases"${ouverts.has("bases") ? " open" : ""}><summary><h2><span class="pid">Bases</span>Les bases sautées</h2><span class="tag actuel">Ouvert</span></summary>
-      <p class="sub">Toujours ouvertes : elles ne bloquent rien. Ce qui sert partout : Δ, la distance, Pythagore, la pente.</p>
+      <p class="sub">Toujours ouvertes : elles ne bloquent rien. Ce qui sert partout : Δ, la distance, Pythagore, la pente, x = 1/4.</p>
       ${P.BASES.map(q => PA.BASES_LIVREES.includes(q.id) ? palierLivre(q.id) : bientot(q)).join("")}</details>`;
   const textes = LS.lire("mm.fiches") || {}, fiches = fichesVues().map(id => textes[id]).filter(Boolean);
   $("#app").innerHTML = `<div class="wrap">
@@ -654,7 +655,7 @@ function renderAccueil() {
       ${fiches.length ? `<ul class="fiches">${fiches.map(f => `<li>${esc(f)}</li>`).join("")}</ul>` : '<p class="sub">Chaque leçon terminée ajoute ici sa fiche réflexe.</p>'}
     </details>
     <button class="linkbtn" onclick="ouvrirParent()">Espace parent</button>
-    <p class="note">Mission Maths ${APP_VERSION} · lot B : base B2, carrés et racines ; lot 4a : repère, P6 et P7, leçons de P8, P10 et P11 ; révision G1 à G7.</p></div>`;
+    <p class="note">Mission Maths ${APP_VERSION} · lot B : bases B2 (carrés et racines) et B1 (fractions) ; lot 4a : repère, P6 et P7, leçons de P8, P10 et P11 ; révision G1 à G7.</p></div>`;
   suivrePanneaux();
 }
 

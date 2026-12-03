@@ -9,6 +9,9 @@
    Lot B (D102 à D105) : la base B2, carrés et racines, sur le même déroulé.
      calcul        un calcul avec des carrés, écrit tel quel : (−7)², −7², −(−13), Δ = (−13)² − 4 × 1 × 30, 3² + 4²
      racine        bases : √49, √41 arrondi au centième (D105), √(3² + 4²) d'un coup (RAC-SOM, D103)
+   Lot B, B1 (D107 à D110) : la sorte « calcul » (champ « rendu ») sait aussi finir sur une fraction simplifiée, un décimal, une pente ou une solution x.
+     forme fraction  12/16 → 3/4 (le décimal ne suffit pas)    forme decimal  1/4 → 0,25 ; 4/3 ≈ 1,33
+     forme pente     (11 − 5)/(4 − 1) → 2, ou 4/3, ou 1,33       forme solution 4x = 1 → x = 1/4 ou 0,25 (DIV-INV)
    Même interface que MM.second (P5) : la page déroule les étapes de la même façon (et.p5).
    Règle centrale : chaque étape est jugée à partir des valeurs DE L'ÉLÈVE (pas de double pénalité).
    Rien n'est écrit à la main : chaque bonne valeur et chaque réponse fausse est calculée. */
@@ -27,6 +30,9 @@
   const sansGrp = n => { while (n && n.t === "grp") n = n.a; return n; };
   const estFraction = n => { n = sansGrp(n); if (n && n.t === "neg") n = sansGrp(n.a); return !!n && n.t === "div" && N.FORMES.nombre(n.a) && N.FORMES.nombre(n.b); };
   /* Une fraction finie : irréductible, comme 4/3 ou −1/2 (2/4 reste à simplifier). */
+  /* Une valeur en fraction, comme sur la copie : 3/4, −2/3, 2 (et non 0,75). */
+  const fracTxt = v => { v = F(v); return v.estEntier() ? ecr(v) : (v.signe() < 0 ? MOINS : "") + v.abs().texte(); };
+  const pgcd = (a, b) => { a = Math.round(a); b = Math.round(b); while (b) [a, b] = [b, a % b]; return a; };
   const fractionFinie = n => {
     if (!estFraction(n)) return false;
     let m = sansGrp(n); if (m.t === "neg") m = sansGrp(m.a);
@@ -179,6 +185,19 @@
         for (const f of [base.abs().fois(2), base.abs().fois(2).oppose()]) aj("CALC", v0.moins(c).plus(f.fois(p.s)), { sorte: "carre2", carre, base: base.cle() });
       });
       if (n0.t === "neg" && P.length === 1 && P[0].sorte === "nombre" && P[0].op === MOINS + MOINS) aj("DELTA-SQ", v0.oppose(), { sorte: "moinsb" });
+      if (e.frac) {                                                                   // B1 : haut / bas
+        const h = F(e.frac[0]), b = F(e.frac[1]), v = h.sur(b);
+        if (e.rendu === "solution") {                                                 // a x = c → x = c / a
+          if (!b.estNul()) aj("DIV-INV", h.sur(b), { sorte: "divInv" });               // frac = [a, c] : 4x = 1 → x = 4
+          aj(null, b.moins(h), { sorte: "soustrait" });                                // 4x = 1 → x = 1 − 4
+        } else {
+          if (!h.estNul()) aj(null, b.sur(h), { sorte: "inverseF" });
+          const g = pgcd(Math.abs(h.approx()), Math.abs(b.approx()));
+          for (let d = 2; d <= g; d++) if (g % d === 0) { aj(null, h.sur(d).sur(b), { sorte: "unCote" }); aj(null, h.sur(b.sur(d)), { sorte: "unCote" }); }
+          if (e.rendu === "decimal" && h.signe() > 0 && b.signe() > 0) aj(null, F(ecr(h) + "." + ecr(b)), { sorte: "virgule" });
+        }
+        // le signe d'une fraction (6/(−3) lu 2) : SIG-REL, donné par le moteur des nombres (D107)
+      }
       if (P.length >= 2 && P.every(p => p.n.t === "pow")) aj(null, P.reduce((t, p) => t.plus(N.valeur(p.n.a).fois(p.s)), F(0)), { sorte: "sansCarreB" });
     }
     return out.filter(k => !(bon && k.valeur.egal(bon)));
@@ -217,19 +236,35 @@
   function jugerCalcul(e, s, prev, premiere, texte, exo) {
     const lu = N.lire(texte);
     if (!lu.ok) return illisible(lu.message);
-    const cur = lu.ast, v = lu.valeur, ecrit = S2.ecrireLigne(cur), fini = N.FORMES.nombre(cur) || (e.sorte === "pente" && fractionFinie(cur));
+    const cur = lu.ast, v = lu.valeur, ecrit = S2.ecrireLigne(cur);
+    const finiF = N.FORMES.nombre(cur) || fractionFinie(cur);                          // un nombre, ou une fraction irréductible
+    const fini = e.rendu ? finiF : N.FORMES.nombre(cur) || (e.sorte === "pente" && fractionFinie(cur));
     const o = { ecrit, valeur: v.cle(), ast: cur, fin: fini };
-    const pente = (x) => e.sorte === "pente" && fini && !decimalExact(x) && auCentieme(v) && proche(v, x);   // 4/3 arrondi au centième : 1,33
+    const arrondiOk = e.sorte === "pente" || e.rendu === "pente" || e.rendu === "decimal" || e.rendu === "solution";
+    const pente = (x) => arrondiOk && fini && !decimalExact(x) && auCentieme(v) && proche(v, x);   // 4/3 arrondi au centième : 1,33
+    // B1 (D108) : la forme demandée. Une valeur juste dans une autre forme reste « à terminer », avec un message clair.
+    const forme = (x) => {
+      if (!e.rendu || !v.egal(x)) return null;
+      const dec = N.FORMES.nombre(cur) && !v.estEntier();
+      if (e.rendu === "fraction" && dec) return verdict(e, "incomplet", Object.assign(o, { fin: false, message: "C'est juste en décimal. Ici, écris la fraction simplifiée." }));
+      if (e.rendu === "decimal" && !v.estEntier() && !N.FORMES.nombre(cur)) return verdict(e, "incomplet", Object.assign(o, { fin: false, message: decimalExact(x) ? "C'est juste. Maintenant, écris-le en nombre décimal." : "C'est juste. Maintenant, en décimal : à la calculatrice, arrondi au centième." }));
+      if (!finiF) return verdict(e, "incomplet", Object.assign(o, { fin: false, message: estFraction(cur) ? "C'est juste. Termine : simplifie, et mets le signe moins devant la fraction." : SUITE.nombre }));
+      return verdict(e, "juste", o);
+    };
     if (!premiere && prev) {
       const v0 = N.valeur(prev);
       o.attendu = ecr(v0);
+      const f0 = forme(v0); if (f0) return f0;
       if (v.egal(v0) || pente(v0)) return verdict(e, fini ? "juste" : "incomplet", o);
       const d = carre(prev, cur, e) || N.diagnostiquer(prev, cur);
       return verdict(e, "faux", Object.assign(o, { code: d.code || null, diag: d, attendu: N.prochaine(prev, N.formeAtteinte(cur) || "nombre"), precision: precisionNombre(e, v0, v) }));
     }
     const bon = attenduValeur(e, s, exo);
     o.attendu = ecr(bon);
+    const f1 = forme(bon); if (f1) return f1;
     if (v.egal(bon) || pente(bon)) return verdict(e, fini ? "juste" : "incomplet", o);
+    // B1 : 4/3 arrondi de travers (1,3 ; 1,34 ; 1,333)
+    if (arrondiOk && e.rendu && N.FORMES.nombre(cur) && !decimalExact(bon) && proche(v, bon, F("0.05"))) return verdict(e, "faux", Object.assign(o, { diag: { geo: true, code: null, detail: { geo: true, sorte: "arrondiF" } }, precision: precisionNombre(e, bon, v) }));
     // pente 4/3 arrondie de travers (1,3 ; 1,34) : c'est l'arrondi qui coince, pas le calcul
     if (e.sorte === "pente" && fini && !decimalExact(bon) && proche(v, bon, F("0.05"))) return verdict(e, "faux", Object.assign(o, { diag: { geo: true, code: null, detail: { geo: true, sorte: "arrondiM" } }, precision: precisionNombre(e, bon, v) }));
     // ordre : les codes de géométrie, puis ceux du moteur des nombres (signe, priorités, calcul), puis les sortes sans code
@@ -449,10 +484,25 @@
       const pre = e.prefixe || "";
       if (e.type === "nombre") {
         const dep = departEtape(e, s, exo), bon = attenduValeur(e, s, exo);
-        if (!(e.sorte === "calcul" && pre === dep + " = ")) ligne(e.id, e.nom, pre + dep, POURQUOI[e.sorte]);       // « (−7)² = (−7)² » ne s'écrit pas
+        if (!(e.sorte === "calcul" && (pre === dep + " = " || pre === e.affiche + " = " || pre === e.affiche + " ≈ "))) ligne(e.id, e.nom, pre + (e.affiche && e.rendu === "solution" ? e.affiche : dep), e.rendu ? e.pourquoi : POURQUOI[e.sorte]);       // « (−7)² = (−7)² » ne s'écrit pas
+        if (e.rendu === "decimal") {                                                   // B1 : 1/4 = 0,25 ; 4/3 ≈ 1,33
+          const ex = decimalExact(bon);
+          ligne(e.id, e.nom, pre + (ex ? ecr(bon) : centiemeTexte(F((Math.round(bon.approx() * 100) / 100).toFixed(2)))), ex ? "On divise le haut par le bas." : "À la calculatrice : " + ecr(F(bon.approx().toFixed(4))) + "…, puis on garde 2 chiffres après la virgule.");
+          continue;
+        }
+        if (e.rendu === "solution") {                                                 // B1 : x = 4/6 = 2/3 (= 0,25 quand c'est un décimal exact)
+          if (e.affiche !== fracTxt(bon)) ligne(e.id, e.nom, pre + fracTxt(bon), "On simplifie la fraction.");
+          if (!bon.estEntier() && decimalExact(bon)) ligne(e.id, e.nom, pre + ecr(bon), "En décimal, si tu préfères.");
+          continue;
+        }
+        if (e.frac && e.rendu !== "solution") {                                       // B1 : 12/16 = (12 ÷ 4)/(16 ÷ 4)
+          const h = F(e.frac[0]), b = F(e.frac[1]), g = h.estEntier() && b.estEntier() ? pgcd(Math.abs(h.approx()), Math.abs(b.approx())) : 1;
+          if (g > 1 && !b.abs().egal(g)) ligne(e.id, e.nom, pre + "(" + ecr(h) + " ÷ " + g + ")/(" + ecr(b) + " ÷ " + g + ")", "On divise le haut et le bas par " + g + ".");
+        }
         const ch = N.chaine(E.arbre(dep));
-        ch.forEach((l, i) => { const der = i === ch.length - 1; ligne(e.id, e.nom, pre + (der ? ecr(bon) : S2.ecrireLigne(E.arbre(l.ligne))), der ? "On termine le calcul." : l.pourquoi); });
-        if (!ch.length || !F(N.lire(ch[ch.length - 1].ligne).valeur).egal(bon)) ligne(e.id, e.nom, pre + ecr(bon), "On termine le calcul.");
+        const fin = e.rendu ? fracTxt : ecr;
+        ch.forEach((l, i) => { const der = i === ch.length - 1; ligne(e.id, e.nom, pre + (der ? fin(bon) : S2.ecrireLigne(E.arbre(l.ligne))), der ? "On termine le calcul." : l.pourquoi); });
+        if (!ch.length || !F(N.lire(ch[ch.length - 1].ligne).valeur).egal(bon)) ligne(e.id, e.nom, pre + fin(bon), "On termine le calcul.");
       } else if (e.sorte === "racine" && e.bases) {
         const R = valeurDe(s, exo, e.de), r = R.racine();
         if (e.somme && e.direct) {                                 // √(3² + 4²) d'un coup : sous la racine d'abord
@@ -574,6 +624,29 @@
       plan.push({ id: "r", sorte: "racine", de: "R", bases: true, arrondi, somme: m.somme || null, direct: !!m.somme, nom: "Calcule la racine", prefixe: sous + (arrondi ? " ≈ " : " = ") });
       consigne = arrondi ? "À la calculatrice : donne la racine arrondie au centième." : m.somme ? "Calcule. Sous la racine d'abord." : "Calcule la racine carrée.";
       enonce = sous; formules = "√n : le nombre positif qui, fois lui-même, donne n";
+    } else if (m.sorte === "bfrac") {                                                 // B1 : simplifier, le signe, la pente, fraction → décimal
+      let h, b, aff, expr;
+      try { h = N.valeur(E.arbre(String(m.haut))); b = N.valeur(E.arbre(String(m.bas))); } catch (err) { return null; }
+      if (b.estNul()) return null;
+      const cote = t => { const x = String(t); return /[+−-]/.test(x.replace(/^−?\d+$/, "")) || /^[−-]/.test(x) ? "(" + x.replace(/-/g, MOINS) + ")" : x; };
+      aff = cote(m.haut) + "/" + cote(m.bas); expr = N.ecrire(E.arbre(cote(m.haut) + " ÷ " + cote(m.bas)));
+      const v = h.sur(b), forme = m.forme || "fraction", approche = forme === "decimal" && !decimalExact(v);
+      const simple = typeof m.haut === "number" && typeof m.bas === "number";
+      plan.push({ id: "c", sorte: "calcul", expr, affiche: aff, rendu: forme, frac: simple ? [h.cle(), b.cle()] : null, bases: true,
+        nom: forme === "decimal" ? "En décimal" : forme === "pente" ? "Calcule la pente" : "Simplifie", prefixe: aff + (approche ? " ≈ " : " = "),
+        consigne: forme === "decimal" ? "Écris en nombre décimal." : forme === "pente" ? "Calcule : le haut, le bas, puis simplifie." : "Simplifie la fraction.",
+        indice: forme === "decimal" ? "La barre veut dire « divisé par » : haut ÷ bas." : "Divise le haut et le bas par le même nombre. Moins par moins donne plus.",
+        pourquoi: "On part de la fraction." });
+      consigne = forme === "decimal" ? (approche ? "Écris en décimal, arrondi au centième (calculatrice)." : "Écris en nombre décimal.") : forme === "pente" ? "Calcule la pente et simplifie (fraction, ou arrondi au centième)." : "Simplifie la fraction jusqu'au bout.";
+      enonce = aff; formules = "a/b = a ÷ b · même diviseur en haut et en bas";
+    } else if (m.sorte === "bequ") {                                                  // B1 : a x = c → x = c/a (DIV-INV)
+      const a = F(m.a), c = F(m.c);
+      if (a.estNul() || a.egal(1)) return null;
+      const aff = c.signe() < 0 || a.signe() < 0 ? par(c) + "/" + par(a) : ecr(c) + "/" + ecr(a);
+      plan.push({ id: "c", sorte: "calcul", expr: N.ecrire(E.arbre(par(c) + " ÷ " + par(a))), affiche: aff, rendu: "solution", frac: [a.cle(), c.cle()], bases: true,
+        nom: "Trouve x", prefixe: "x = ", consigne: "Divise par le nombre devant x, puis simplifie (fraction ou décimal).", indice: "Le nombre collé au x le multiplie : on divise les deux côtés par lui.",
+        pourquoi: "On divise les deux côtés par " + ecr(a) + "." });
+      consigne = "Résous : trouve x, en fraction simplifiée ou en décimal."; enonce = coef(a) + "x = " + ecr(c); formules = "ax = c → x = c/a";
     } else if (m.sorte === "bsomme") {                                                // B2 : les carrés, la somme, puis la racine
       const [a, b] = m.somme.map(F), R = a.fois(a).plus(b.fois(b)), sous = ecr(a) + "² + " + ecr(b) + "²";
       plan.push({ id: "s", sorte: "calcul", expr: sous, bases: true, nom: "Calcule sous la racine", prefixe: sous + " = " },
@@ -607,7 +680,12 @@
   function reponseTexte(exo) {
     const s = etatInitial(exo), t = [];
     for (const e of etapes(exo, "guide", s)) {
-      if (e.sorte === "calcul") { if (!exo.plan.some(p => p.sorte === "racine")) t.push(e.prefixe + ecr(exo.valeurs[e.id])); continue; }
+      if (e.sorte === "calcul") {
+        const v = F(exo.valeurs[e.id]);
+        if (e.rendu === "decimal") t.push(e.prefixe + (decimalExact(v) ? ecr(v) : centiemeTexte(F((Math.round(v.approx() * 100) / 100).toFixed(2)))));
+        else if (!exo.plan.some(p => p.sorte === "racine")) t.push(e.prefixe + (e.rendu ? fracTxt(v) : ecr(v)));
+        continue;
+      }
       if (e.sorte === "racine" && e.bases) { const R = F(exo.valeurs[e.de]), r = R.racine(); t.push(e.prefixe + (r ? ecr(r) : (e.prefixe.endsWith("≈ ") ? "" : "√" + ecr(R) + " ≈ ") + centiemeTexte(arrondi(R)))); continue; }
       if (e.sorte === "racine") { const R = F(exo.valeurs[e.de]), r = R.racine(); t.push(e.prefixe + (r ? ecr(r) : "√" + ecr(R) + " ≈ " + centiemeTexte(arrondi(R)))); }
       else if (e.sorte === "milieu" && e.axe === "y") t.push(point(e.sortie, exo.points[e.sortie].map(F)));
@@ -642,6 +720,20 @@
         v2 ? "Pense à l'ascenseur : descendre de moins, c'est monter." : "L'opposé d'un négatif est positif.");
       case "racSom": return fin(nom("RAC-SOM"), "Tu as bien vu les deux nombres.", "Mais la racine ne se coupe pas en morceaux : on ne prend pas chaque racine à part.",
         v2 ? "Teste ton nombre au carré : il doit redonner tout ce qu'il y a sous la racine." : "Calcule d'abord tout ce qui est sous la racine, puis prends la racine du résultat.");
+      case "signeFrac": return fin(nom("SIG-REL"), "Tu as bien simplifié les nombres.", "Mais le signe s'est perdu : la règle des signes vaut aussi pour la division.",
+        v2 ? "Pense à l'ascenseur : moins par moins, on remonte." : "Moins divisé par moins donne plus ; un seul moins donne moins.");
+      case "unCote": return fin("Simplification d'un seul côté", "Tu as bien trouvé un diviseur commun.", "Mais on divise le haut ET le bas, par le même nombre.",
+        v2 ? "Une fraction, c'est une part de gâteau : coupe pareil en haut et en bas." : "Divise le haut et le bas par le même nombre.");
+      case "inverseF": return fin("Fraction retournée", "Tu as les bons nombres.", "Mais tu as retourné la fraction : le haut reste en haut, le bas en bas.",
+        v2 ? "Le nombre du haut est divisé par celui du bas, jamais l'inverse." : "Haut divisé par bas, dans cet ordre.");
+      case "virgule": return fin("La barre n'est pas une virgule", "Tu as bien gardé les deux nombres.", "Mais la barre de fraction veut dire « divisé par », pas « virgule ».",
+        v2 ? "Pose la division, ou fais-la à la calculatrice." : "Divise le haut par le bas.");
+      case "arrondiF": return fin("Arrondi au centième", "Ta division est presque juste.", "Mais l'arrondi au centième garde 2 chiffres après la virgule.",
+        v2 ? "Regarde le 3e chiffre : 5 ou plus, on monte le 2e." : "Fais la division à la calculatrice, puis garde 2 chiffres après la virgule.");
+      case "divInv": return fin(nom("DIV-INV"), "Tu as bien vu qu'il fallait diviser.", "Mais tu as divisé dans le mauvais sens.",
+        v2 ? "La balance : on divise les deux côtés par le nombre collé au x." : "On divise par le nombre collé au x.");
+      case "soustrait": return fin("Soustraction au lieu de division", "Tu as bien voulu isoler x.", "Mais le nombre devant x le multiplie : on ne l'enlève pas, on divise.",
+        v2 ? "Collé au x, un nombre veut dire « fois » : l'inverse de « fois », c'est « divisé »." : "Divise les deux côtés par le nombre devant x.");
       case "sansCarreB": return fin("Le carré a disparu", "Tu as les bons nombres.", "Mais chaque nombre doit d'abord être mis au carré.", v2 ? "Le petit ² veut dire : ce nombre fois lui-même." : "Les carrés d'abord, puis l'addition.");
       case "carre2": return fin(nom("CALC"), "Tu as bien remplacé.", "Mais le carré, c'est un nombre fois lui-même, pas fois 2.", v2 ? "Au carré : deux fois le même nombre, multipliés entre eux." : "4² = 4 × 4, pas 4 × 2.");
       case "hypo": return fin(nom("HYPO"), "Tu as bien mis les côtés au carré.", x.hyp ? "Mais pour l'hypoténuse, on additionne les deux carrés." : "Mais ce côté n'est pas l'hypoténuse : on soustrait.",
@@ -699,6 +791,11 @@
       const g = "y " + (p[1].signe() < 0 ? "+ " + ecr(p[1].abs()) : MOINS + " " + ecr(p[1]));
       if (p[1].estNul()) return null;
       return fin(departEtape(e, st, exo), g + " = " + affine(m, m.fois(p[0])), g + " = " + affine(m, m.fois(p[0]).oppose()), { sorte: "sigPar" });
+    }
+    if (code === "SIG-REL") {                                                         // B1 : le signe d'une fraction
+      const e = es.find(x => x.sorte === "calcul" && x.frac); if (!e) return null;
+      const bon = N.valeur(E.arbre(e.expr)); if (bon.estNul()) return null;
+      return fin(e.affiche, e.prefixe + fracTxt(bon.oppose()), e.prefixe + fracTxt(bon), { sorte: "signeFrac" });
     }
     if (code === "DELTA-SQ") {                                                         // B2 : le carré d'un négatif écrit sans parenthèses
       const e = es.find(x => x.sorte === "calcul"); if (!e) return null;

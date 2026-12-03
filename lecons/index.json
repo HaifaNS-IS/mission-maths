@@ -66,6 +66,12 @@
       "palier": "B2",
       "version": "1.0",
       "fichier": "lecons/LECO-B02-A.json"
+    },
+    {
+      "pack_id": "LECO-B01-A",
+      "palier": "B1",
+      "version": "1.0",
+      "fichier": "lecons/LECO-B01-A.json"
     }
   ]
 }

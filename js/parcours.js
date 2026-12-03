@@ -67,7 +67,13 @@
       guide: serie(["car", 1], ["car", 2], ["car", 2], ["car", 3], ["rac", 1], ["rac", 3]),
       semi: serie(["car", 2], ["car", 2], ["car", 3], ["rac", 1], ["rac", 2], ["rac", 4]),
       seul: serie(["car", 2], ["car", 3], ["car", 3], ["rac", 2], ["rac", 4], ["rac", 1]),
-      examen: serie(["car", 1], ["car", 2], ["car", 3], ["rac", 1], ["car", 2], ["rac", 2], ["car", 3], ["rac", 4], ["car", 1], ["rac", 1]) }
+      examen: serie(["car", 1], ["car", 2], ["car", 3], ["rac", 1], ["car", 2], ["rac", 2], ["car", 3], ["rac", 4], ["car", 1], ["rac", 1]) },
+    /* B1 fractions (D107 à D110) : simplifier, le signe, la pente, fraction → décimal, x = 1/4. Examen : 10 questions, 1 point chacune. */
+    B1: { lecon: "LECO-B01-A",
+      guide: serie(["frac", 1], ["frac", 1], ["frac", 2], ["frac", 3], ["fdec", 1], ["fdec", 3]),
+      semi: serie(["frac", 1], ["frac", 2], ["frac", 3], ["fdec", 1], ["fdec", 2], ["fdec", 3]),
+      seul: serie(["frac", 2], ["frac", 2], ["frac", 3], ["fdec", 2], ["fdec", 3], ["frac", 1]),
+      examen: serie(["frac", 1], ["frac", 2], ["fdec", 1], ["frac", 3], ["frac", 1], ["fdec", 2], ["frac", 2], ["fdec", 3], ["frac", 3], ["fdec", 1]) }
   };
   /* Lot express (contrôle du 29/11, D69) : une révision G1 à G6 hors paliers, ouverte d'office, sans leçon ni examen.
      Chaque fiche : la méthode (formule + exercice de la prof corrigé), une série avec aide, une série sans aide (corrigé à la fin). */
@@ -84,8 +90,8 @@
   for (const g of REVISION) if (!g.trigo) CONTENU[g.id] = { guide: g.guide, seul: g.seul };
   const LIVRES = ["P0", "P1", "P2", "P3", "P4", "P5", "P6", "P7"];
   const LECONS_SEULES = ["P8", "P10", "P11"];
-  /* Lot B : les bases livrées (B1 suivra), toujours ouvertes (D102). */
-  const BASES_LIVREES = ["B2"];
+  /* Lot B : les bases livrées, toujours ouvertes (D102). */
+  const BASES_LIVREES = ["B2", "B1"];
   const estBase = id => P.estBase(id);
   /* D104 (Kevin, 03/12) : sous une explication DELTA-SQ en P5, un lien « Revoir B2 ». Ailleurs, rien. */
   const lienBases = (palier, code) => palier === "P5" && code === "DELTA-SQ" && BASES_LIVREES.includes("B2") ? "B2" : null;

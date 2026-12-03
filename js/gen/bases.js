@@ -39,6 +39,41 @@
     return fait({ sorte: "brac", R: a * a + b * b, somme: [a, b] });
   } });
 
+  /* B1 Fractions (D107 à D110).
+     frac  1 : simplifier une fraction positive (12/16)    2 : avec un négatif (6/(−3), (−6)/(−3), (−8)/12)    3 : la pente (11 − 5)/(4 − 1)
+     fdec  1 : fraction → décimal exact (1/4 = 0,25)       2 : non exact, au centième (4/3 ≈ 1,33)          3 : 4x = 1 → x = 1/4 (DIV-INV) */
+  const pgcd = (a, b) => { while (b) [a, b] = [b, a % b]; return Math.abs(a); };
+  const irred = (rnd, qmin, qmax) => { const q = rnd.entier(qmin, qmax), p = rnd.entier(1, 2 * q); return pgcd(p, q) === 1 ? [p, q] : null; };
+  GEN.definir("frac", { palier: "B1", niveaux: [1, 2, 3], tirer(niveau, rnd) {
+    if (niveau === 3) {                                                                  // pente entre deux points : (y₂ − y₁)/(x₂ − x₁)
+      const x1 = rnd.entier(-6, 6), x2 = rnd.entier(-6, 6), y1 = rnd.entier(-9, 12), y2 = rnd.entier(-9, 12);
+      if (x1 === x2 || y1 === y2) return null;
+      const t = v => v < 0 ? "(" + M + (-v) + ")" : String(v);
+      return fait({ sorte: "bfrac", haut: y2 + " " + M + " " + t(y1), bas: x2 + " " + M + " " + t(x1), forme: "pente" });
+    }
+    const pq = irred(rnd, 2, 9); if (!pq) return null;
+    const k = rnd.entier(2, 9), [p, q] = pq;
+    if (p * k > 100 || q * k > 100) return null;
+    if (niveau === 1) return fait({ sorte: "bfrac", haut: p * k, bas: q * k });
+    const r = rnd.suivant();
+    return fait({ sorte: "bfrac", haut: r < 0.67 ? -p * k : p * k, bas: r < 0.34 || r >= 0.67 ? -q * k : q * k });
+  } });
+  GEN.definir("fdec", { palier: "B1", niveaux: [1, 2, 3], tirer(niveau, rnd) {
+    if (niveau === 1) {
+      const q = rnd.choix([2, 4, 5, 8, 10, 20, 25]), p = rnd.entier(1, 3 * q);
+      if (pgcd(p, q) !== 1 || p > 100) return null;
+      return fait({ sorte: "bfrac", haut: p, bas: q, forme: "decimal" });
+    }
+    if (niveau === 2) {
+      const q = rnd.choix([3, 6, 7, 9, 11, 12]), p = rnd.entier(1, 3 * q);
+      if (pgcd(p, q) !== 1) return null;
+      return fait({ sorte: "bfrac", haut: p, bas: q, forme: "decimal" });
+    }
+    const a = rnd.entier(2, 12) * (rnd.suivant() < 0.25 ? -1 : 1), c = rnd.nonNul(-20, 20);
+    if (c % a === 0) return null;                                                        // x fractionnaire, comme x = 1/4 au contrôle
+    return fait({ sorte: "bequ", a, c });
+  } });
+
   /* L'ex. 2 du contrôle (x² − 13x + 30 = 0) : son Δ, valeurs exactes (rejeu des tests). */
   GEN.definir("baseref", { palier: "T", niveaux: [1], tirer: () => fait({ sorte: "delta", a: 1, b: -13, c: 30 }) });
 

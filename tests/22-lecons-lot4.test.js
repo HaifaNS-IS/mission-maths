@@ -10,7 +10,7 @@ const ATTENDU = { "LECO-N06-A": ["P6", "XY-INV"], "LECO-N07-A": ["P7", "ORD-INV"
 
 test("index des leçons : P1 à P8, P10 et P11 ; pas de leçon pour P9 au lot 4a", () => {
   const idx = JSON.parse(fs.readFileSync(path.join(dossier, "index.json"), "utf8"));
-  egal(idx.lecons.map(m => m.palier).join(), "P1,P2,P3,P4,P5,P6,P7,P8,P10,P11,B2");          // B2 ajouté au lot B (03/12)
+  egal(idx.lecons.map(m => m.palier).join(), "P1,P2,P3,P4,P5,P6,P7,P8,P10,P11,B2,B1");       // B2 puis B1 ajoutés au lot B (03/12)
   for (const [id, [palier]] of Object.entries(ATTENDU)) { const m = idx.lecons.find(x => x.pack_id === id); vrai(m, id); egal(m.palier, palier); egal(m.fichier, "lecons/" + id + ".json"); }
 });
 for (const [id, [palier, code]] of Object.entries(ATTENDU)) {
