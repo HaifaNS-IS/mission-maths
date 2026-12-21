@@ -1,0 +1,40 @@
+{
+  "pack_id": "LECO-N13-A",
+  "categorie": "lecon",
+  "palier": "P13",
+  "niveau": 4,
+  "version": "1.0",
+  "source": "Mission Maths, lot 5a : trigonométrie, format de la fiche de révision de la prof (exercices 7 à 9)",
+  "verifie_le": "2026-12-21",
+  "statut": "vérifié (script)",
+  "lecon": {
+    "id": "trigo-cotes",
+    "titre": "Nommer les côtés, choisir sin, cos ou tan",
+    "duree_min": 4,
+    "idee": "L'opposé est en face de l'angle, l'adjacent le touche.",
+    "exemple": {
+      "gen": "rapport",
+      "niveau": 3,
+      "graine": 1
+    },
+    "piege": {
+      "code": "OPP-ADJ",
+      "parade": "Avant de choisir, écris O, A et H sur les trois côtés."
+    },
+    "a_toi": [
+      {
+        "gen": "rapport",
+        "niveau": 1
+      },
+      {
+        "gen": "rapport",
+        "niveau": 3
+      }
+    ],
+    "fiche": {
+      "id": "F-P13-SOH",
+      "texte": "sin = opposé ÷ hypoténuse, cos = adjacent ÷ hypoténuse, tan = opposé ÷ adjacent."
+    }
+  },
+  "questions": []
+}

@@ -51,7 +51,7 @@ test("validateur : un pack défectueux est refusé avec la raison", () => {
   const casse = (f) => { const p = JSON.parse(JSON.stringify(bon)); f(p); return L.valider(p).join(" ; "); };
   vrai(/générateur inconnu/.test(casse(p => { p.lecon.exemple.gen = "nexistepas"; })));
   vrai(/2 questions/.test(casse(p => { p.lecon.a_toi.pop(); })));
-  vrai(/piege\.code/.test(casse(p => { p.lecon.piege.code = "AIRE-2"; })));
+  vrai(/piege\.code/.test(casse(p => { p.lecon.piege.code = "PAS-UN-CODE"; })));
   vrai(/palier/.test(casse(p => { delete p.palier; })));
   vrai(/une phrase/.test(casse(p => { p.lecon.idee = "Première phrase. Deuxième phrase."; })));
   vrai(/pack_id/.test(casse(p => { p.pack_id = "LECON-1"; })));

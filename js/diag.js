@@ -36,15 +36,19 @@
     /* Lot 4a (js/affine.js) : M-MX, B-SIG, ORD-INV, M-ZERO et XY-INV détectés. Lot express du 29/11 (géométrie, js/geo.js) : AXE-INV et PENTE-ORD. */
     "AXE-INV":   { nom: "Mauvais axe pour l'intersection", exemple: "axe des ordonnées avec y = 0", reflexe: "Sur l'axe des ordonnées, x vaut 0.", actif: true },
     "PENTE-ORD": { nom: "Ordre des points mélangé", exemple: "(11 − 5) / (1 − 4)", reflexe: "Même point en premier en haut et en bas.", actif: true },
-    "AIRE-2":    { nom: "Oubli du / 2", exemple: "aire = 24", reflexe: "Un triangle, c'est la moitié d'un rectangle.", lot: 4 },
+    "AIRE-2":    { nom: "Oubli du / 2", exemple: "aire = 24", reflexe: "Un triangle, c'est la moitié d'un rectangle.", actif: true },
     /* Ajouts validés le 25/11/2026 (lot express, D70). Le réflexe ne donne pas la valeur juste (D50). */
     "RAC-OUB":   { nom: "Racine oubliée", exemple: "AB² = 25 → AB = 25", reflexe: "La distance, c'est la racine du résultat.", actif: true, ajout: "2026-11-25" },
     "HYPO":      { nom: "Hypoténuse mal repérée", exemple: "côté² = 10² + 6²", reflexe: "L'hypoténuse est en face de l'angle droit.", actif: true, ajout: "2026-11-25" },
     /* Lot B (D103, Kevin, 03/12) : la faute type de la distance et de Pythagore. */
-    "RAC-SOM":   { nom: "Racine coupée en morceaux", exemple: "√(3² + 4²) = 3 + 4", reflexe: "Sous la racine, on calcule tout d'abord : la racine vient en dernier.", actif: true, ajout: "2026-12-03" }
+    "RAC-SOM":   { nom: "Racine coupée en morceaux", exemple: "√(3² + 4²) = 3 + 4", reflexe: "Sous la racine, on calcule tout d'abord : la racine vient en dernier.", actif: true, ajout: "2026-12-03" },
+    /* Lot 5a (D114, Kevin, 21/12) : trigonométrie, js/trigono.js. AIRE-2 est détecté depuis ce lot. */
+    "OPP-ADJ":   { nom: "Opposé et adjacent inversés", exemple: "BC = 15 × cos 35° au lieu de sin", reflexe: "Pose le doigt sur l'angle : l'opposé est en face.", actif: true, ajout: "2026-12-21" },
+    "TRIG-OP":   { nom: "Multiplier au lieu de diviser, ou l'inverse", exemple: "tan 35° = 7 ÷ AB → AB = 7 × tan 35°", reflexe: "Écris le rapport d'abord, isole le côté ensuite.", actif: true, ajout: "2026-12-21" },
+    "RADIANS":   { nom: "Calculatrice pas en degrés", exemple: "15 × sin 35 → −6,42", reflexe: "Teste sin 30 : tu dois lire 0,5.", actif: true, ajout: "2026-12-21" }
   };
   /* À égalité, le code le plus précis l'emporte : une faute de signe sur une parenthèse est toujours SIG-PAR. */
-  const PRIORITE = ["SIG-PAR", "DIST-PART", "RED-MIX", "TRANS-SIG", "DIV-INV", "SIG-REL", "A-UN", "ABC-SIG", "DELTA-SQ", "SOL-NB", "RAC-SQ", "HYPO", "PENTE-ORD", "AXE-INV", "RAC-OUB", "RAC-SOM", "XY-INV", "ORD-INV", "M-ZERO", "M-MX", "B-SIG"];
+  const PRIORITE = ["SIG-PAR", "DIST-PART", "RED-MIX", "TRANS-SIG", "DIV-INV", "SIG-REL", "A-UN", "ABC-SIG", "DELTA-SQ", "SOL-NB", "RAC-SQ", "HYPO", "OPP-ADJ", "TRIG-OP", "RADIANS", "AIRE-2", "PENTE-ORD", "AXE-INV", "RAC-OUB", "RAC-SOM", "XY-INV", "ORD-INV", "M-ZERO", "M-MX", "B-SIG"];
   /* Doublons de structure, pas des coïncidences : un signe retourné sur un produit de parenthèse est aussi une faute de signe,
      un terme qui change de côté sans changer de signe aussi. Le code précis garde la réponse, SIG-REL la lâche. */
   const STRUCTUREL = [["SIG-PAR", "SIG-REL"], ["TRANS-SIG", "SIG-REL"]];

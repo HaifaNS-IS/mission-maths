@@ -190,6 +190,16 @@ mark.pointe{background:transparent;color:inherit;border:2.5px solid var(--trap);
 .enonce .figure .repere{max-width:300px}
 .enonce.compact .figure .repere{max-height:clamp(130px,calc(100vh - 545px),300px);max-height:clamp(130px,calc(100dvh - 545px),300px);width:auto;max-width:100%}
 .placer{display:flex;flex-direction:column;align-items:center;gap:8px}
+.tri{display:block;width:100%;max-width:320px;margin:4px auto}
+.tri text{font-family:var(--f-display),system-ui,sans-serif;font-size:15px;font-weight:600;fill:var(--ink)}
+.tri text.q{fill:var(--primary);font-weight:700;font-size:18px}
+.tri text.s{font-weight:700;fill:var(--muted)}
+.tri .cotes{fill:none;stroke:var(--ink);stroke-width:2.5;stroke-linejoin:round}
+.tri .droit{fill:none;stroke:var(--muted);stroke-width:1.5}
+.tri .arc{fill:none;stroke:var(--primary);stroke-width:3;stroke-linecap:round}
+.enonce .figure .tri{max-width:300px}
+.enonce.compact .figure .tri{max-height:clamp(116px,calc(100vh - 560px),190px);max-height:clamp(116px,calc(100dvh - 560px),190px);width:auto;max-width:100%}
+#clavier button.fn{font-size:1.05rem;font-weight:600}
 .choix{display:flex;flex-wrap:wrap;gap:8px}
 .choix .btn{flex:1 1 30%;min-height:48px}
 .formules3{display:grid;gap:8px}
@@ -266,53 +276,58 @@ input[type=text],input[type=date]{font:inherit;color:var(--ink);background:var(-
 </div>
 <div id="toast" class="hidden" role="status"></div>
 
-<script src="js/fraction.js?v=0.7.1"></script>
-<script src="js/expr.js?v=0.7.1"></script>
-<script src="js/saisie.js?v=0.7.1"></script>
-<script src="js/etapes.js?v=0.7.1"></script>
-<script src="js/diag.js?v=0.7.1"></script>
-<script src="js/outils.js?v=0.7.1"></script>
-<script src="js/nombres.js?v=0.7.1"></script>
-<script src="js/gen/algebre.js?v=0.7.1"></script>
-<script src="js/gen/nombres.js?v=0.7.1"></script>
-<script src="js/second.js?v=0.7.1"></script>
-<script src="js/gen/second.js?v=0.7.1"></script>
-<script src="js/geo.js?v=0.7.1"></script>
-<script src="js/gen/geo.js?v=0.7.1"></script>
-<script src="js/gen/bases.js?v=0.7.1"></script>
-<script src="js/trigo.js?v=0.7.1"></script>
-<script src="js/repere.js?v=0.7.1"></script>
-<script src="js/affine.js?v=0.7.1"></script>
-<script src="js/gen/affine.js?v=0.7.1"></script>
-<script src="js/aide.js?v=0.7.1"></script>
-<script src="js/lecon.js?v=0.7.1"></script>
-<script src="js/progression.js?v=0.7.1"></script>
-<script src="js/parcours.js?v=0.7.1"></script>
-<script src="js/rapport.js?v=0.7.1"></script>
-<script src="js/file.js?v=0.7.1"></script>
-<script src="js/config.js?v=0.7.1"></script>
-<script src="js/base.js?v=0.7.1"></script>
+<script src="js/fraction.js?v=0.8.0"></script>
+<script src="js/expr.js?v=0.8.0"></script>
+<script src="js/saisie.js?v=0.8.0"></script>
+<script src="js/etapes.js?v=0.8.0"></script>
+<script src="js/diag.js?v=0.8.0"></script>
+<script src="js/outils.js?v=0.8.0"></script>
+<script src="js/nombres.js?v=0.8.0"></script>
+<script src="js/gen/algebre.js?v=0.8.0"></script>
+<script src="js/gen/nombres.js?v=0.8.0"></script>
+<script src="js/second.js?v=0.8.0"></script>
+<script src="js/gen/second.js?v=0.8.0"></script>
+<script src="js/geo.js?v=0.8.0"></script>
+<script src="js/gen/geo.js?v=0.8.0"></script>
+<script src="js/gen/bases.js?v=0.8.0"></script>
+<script src="js/trigo.js?v=0.8.0"></script>
+<script src="js/repere.js?v=0.8.0"></script>
+<script src="js/affine.js?v=0.8.0"></script>
+<script src="js/gen/affine.js?v=0.8.0"></script>
+<script src="js/triangle.js?v=0.8.0"></script>
+<script src="js/trigono.js?v=0.8.0"></script>
+<script src="js/gen/trigono.js?v=0.8.0"></script>
+<script src="js/aide.js?v=0.8.0"></script>
+<script src="js/lecon.js?v=0.8.0"></script>
+<script src="js/progression.js?v=0.8.0"></script>
+<script src="js/parcours.js?v=0.8.0"></script>
+<script src="js/rapport.js?v=0.8.0"></script>
+<script src="js/file.js?v=0.8.0"></script>
+<script src="js/config.js?v=0.8.0"></script>
+<script src="js/base.js?v=0.8.0"></script>
 <script>
 "use strict";
 /* Mission Maths — écrans, navigation, synchro. Issu de Mission Logique v0.1.1 (synchro, espace parent à code, panneaux dépliables).
    Lot 1 bis : site statique (GitHub Pages), base Firebase, appairage par clé de famille (lien élève, lien parent).
    Lot 2 : paliers P0 à P4, échelle d'aide (D37 à D40), examen de palier, remédiation, diagnostic, cadre d'attention.
    Lot 3 : palier P5 (second degré) : a, b, c en trois cases, Δ, nombre de solutions, √Δ, x₁ et x₂, jugés à partir de SES valeurs. */
-const APP_VERSION = "0.7.1";
+const APP_VERSION = "0.8.0";
 const RACINE = "suivi/app";                         // sous familles/<clé>/ : espace commun aux appareils de la famille
 const PIN_DEFAUT = "48a126798de6eb4e6312ca9a21493040ae7526d622e7d4a94baf1415000b528a";
 const E = MM.expr, T = MM.etapes, D = MM.diag, GEN = MM.gen, P = MM.progression, R = MM.rapport, O = MM.outils, L = MM.lecon;
-const N = MM.nombres, A = MM.aide, PA = MM.parcours, S2 = MM.second, GEO = MM.geo, AFF = MM.affine, REP = MM.repere;
+const N = MM.nombres, A = MM.aide, PA = MM.parcours, S2 = MM.second, GEO = MM.geo, AFF = MM.affine, REP = MM.repere, TGO = MM.trigono;
 /* Lot express : la géométrie (G1 à G6) a la même interface que P5 ; le moteur se choisit selon l'exercice. */
-const moteurDe = exo => exo && exo.type === "geo" ? GEO : exo && exo.type === "affine" ? AFF : S2;
+const moteurDe = exo => exo && exo.type === "geo" ? GEO : exo && exo.type === "affine" ? AFF : exo && exo.type === "trigono" ? TGO : S2;
 const MOT = () => moteurDe(Q && Q.exo);
 
 const SEMI = ["reduit", "solution"];
 const NOMS_MODE = { guide: "Guidé", semi: "Semi-guidé", seul: "Seul", controle: "Sans aide", diag: "Sans aide", lecon: "Leçon" };
-const MODE_SECTION = { lecon: "guide", guide: "guide", semi: "semi", seul: "seul", remed: "guide", examen: "controle", diagnostic: "diag" };
+const MODE_SECTION = { lecon: "guide", lecon2: "guide", lecon3: "guide", guide: "guide", guide2: "guide", guide3: "guide", semi: "semi", seul: "seul", remed: "guide", examen: "controle", diagnostic: "diag" };
 const BLOC = 5 * 60000, BLOCS_SEANCE = 3, PAUSE_TOUTES = 8;     // cadre d'attention : blocs de 5 minutes, séance de 3 blocs, mini-pause toutes les 8 questions
 
 /* ---------- petits outils ---------- */
+/* Une figure d'exercice : un triangle (P13, js/triangle.js) ou un repère (js/repere.js). */
+const dessin = (fig, titre) => fig.tri ? MM.triangle.svg(fig) : REP.svg(Object.assign({ titre }, fig));
 const $ = s => document.querySelector(s);
 const clone = o => JSON.parse(JSON.stringify(o));
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -527,7 +542,7 @@ function render() {
 }
 function aller(v) { vue = v; render(); if (v !== "exo") $("#app").scrollTop = 0; }
 function retour() {
-  if (vue === "exo") { Q = null; return aller(X && X.section === "lecon" && LC ? "lecon" : "accueil"); }
+  if (vue === "exo") { Q = null; return aller(X && PA.estLecon(X.section) && LC ? "lecon" : "accueil"); }
   if (vue === "pin") { pinBuf = ""; return aller(pinEtape === "creation" ? "appairage" : pinDepuisParent ? "parent" : "accueil"); }
   aller("accueil");
 }
@@ -537,7 +552,7 @@ function suivrePanneaux() { document.querySelectorAll("#app details.panel").forE
 function palierCourant() { const id = P.palierActuel(prog()); return PA.LIVRES.includes(id) ? id : null; }
 function sectionSuivante() {
   const id = palierCourant();
-  if (!id) { toast("P0 à P7 sont validés. La suite arrive au prochain lot."); return; }
+  if (!id) { toast("P0 à P7 sont validés. La trigonométrie (P13) est ouverte ; la suite arrive au prochain lot."); return; }
   const s = PA.sectionSuivante(id, prog()[id]);
   if (!s) { toast("Rien de nouveau ici pour l'instant."); return; }
   lancer(id, s);
@@ -553,12 +568,12 @@ function lancer(palier, section) {
     if (p.statut === "valide") { toast("Le test diagnostic est déjà fait."); return; }
     return lancerSerie(palier, "diagnostic", PA.CONTENU.P0.diagnostic);
   }
-  if (section === "lecon" && PA.leconOuverte(palier)) return ouvrirLecon(palier, PA.CONTENU[palier].lecon);     // D85 : une leçon s'ouvre toujours
+  if (PA.estLecon(section) && PA.leconOuverte(palier)) return ouvrirLecon(palier, PA.CONTENU[palier][section]);     // D85 : une leçon s'ouvre toujours
   if (p.statut === "verrouille" && !ouvertDoffice(palier)) { toast("Ce palier s'ouvre quand le précédent est validé."); return; }
   if (section === "remedLecon") return ouvrirRemediation(palier);
   if (section === "remed") return lancerSerie(palier, "remed", PA.specsRemediation(palier, p.remediation ? p.remediation.codes : []));
   if (section === "examen") {
-    if (!PA.examenOuvert(p) && p.statut !== "valide") { toast(p.remediation ? "Fais d'abord la mini-leçon et la série de remédiation." : "L'examen s'ouvre quand les 3 séries sont validées."); return; }
+    if (!PA.examenOuvert(p, palier) && p.statut !== "valide") { toast(p.remediation ? "Fais d'abord la mini-leçon et la série de remédiation." : "L'examen s'ouvre quand les " + PA.series(palier).length + " séries sont validées."); return; }
     return lancerSerie(palier, "examen", PA.CONTENU[palier].examen);
   }
   lancerSerie(palier, section, PA.CONTENU[palier][section]);
@@ -566,7 +581,7 @@ function lancer(palier, section) {
 function reprendre() {
   const r = repriseCourante();
   if (!r) { toast("Rien à reprendre pour l'instant."); return; }
-  if ((r.section === "lecon" || r.section === "remedLecon") && !(r.exos && r.exos.length)) return r.section === "lecon" ? ouvrirLecon(r.palier, r.lecon) : ouvrirRemediation(r.palier);
+  if ((PA.estLecon(r.section) || r.section === "remedLecon") && !(r.exos && r.exos.length)) return PA.estLecon(r.section) ? ouvrirLecon(r.palier, r.lecon) : ouvrirRemediation(r.palier);
   X = { palier: r.palier, section: r.section, mode: r.mode || MODE_SECTION[r.section], exos: clone(r.exos), i: r.i, resultats: clone(r.resultats || []), lecon: r.lecon || null, fiche: r.fiche || null };
   ouvrirExo(r);
 }
@@ -586,16 +601,18 @@ const DETAIL = {
   P5: { guide: "a, b, c · puis Δ · puis une équation entière", semi: "3 équations · Δ, puis les solutions", seul: "3 équations · étapes sans aide, corrigé à la fin", examen: "5 équations · 80 % pour passer" },
   P6: { guide: "6 points · lire, puis placer au doigt", semi: "4 points · le point directement", seul: "6 points · sans aide, corrigé à la fin", examen: "5 points à placer, 5 à lire · 80 % pour passer" },
   P7: { guide: "5 droites · m, b, l'axe, le sens · tracer", semi: "4 droites · une à tracer", seul: "4 droites · sans aide, corrigé à la fin", examen: "le tableau de l'ex. 3a · 80 % pour passer" },
+  P13: { guide: "5 exercices · nommer les côtés, choisir sin, cos ou tan", guide2: "5 exercices · trouver un côté, puis l'aire", guide3: "4 exercices · trouver un angle", semi: "5 exercices mélangés · une partie des étapes",
+    seul: "5 exercices · sans aide, corrigé à la fin", examen: "10 questions, au format de la fiche de la prof · 80 % pour valider" },
   B1: { guide: "6 calculs · simplifier, le signe, la pente, le décimal", semi: "6 calculs · avec l'arrondi au centième", seul: "6 calculs · sans aide, corrigé à la fin", examen: "10 questions · 80 % pour valider" },
   B2: { guide: "6 calculs · carrés, Δ, racines · chaque ligne vérifiée", semi: "6 calculs · avec l'arrondi à la calculatrice", seul: "6 calculs · sans aide, corrigé à la fin", examen: "10 questions · 80 % pour valider" }
 };
 /* P8, P10, P11 (lot 4a) : la leçon seule ; en attendant leurs séries, la révision du 29/11 entraîne la même chose. */
 const ENTRAINE = { P8: "G4 (axes) et G3 (pente)", P10: "G3 (pente et équation)", P11: "G1 (distance) et G2 (milieu)" };
 function detailSection(palier, s, p) {
-  if (s.id === "lecon") return (LECONS_TITRES[PA.CONTENU[palier].lecon] || "Leçon courte") + " · 4 min";
+  if (PA.estLecon(s.id)) return (LECONS_TITRES[PA.CONTENU[palier][s.id]] || "Leçon courte") + " · 4 min";
   if (s.id === "remedLecon") return "Sur : " + (p.remediation.codes.length ? p.remediation.codes.map(c => D.CATALOGUE[c].nom.toLowerCase()).join(", ") : "reprendre pas à pas");
   if (s.id === "remed") return "4 exercices où ce piège peut se produire";
-  if (s.id === "examen" && !s.ouvert && p.statut !== "valide") return p.remediation ? "Fermé : fais d'abord la remédiation" : "Fermé : finis les 3 séries";
+  if (s.id === "examen" && !s.ouvert && p.statut !== "valide") return p.remediation ? "Fermé : fais d'abord la remédiation" : "Fermé : finis les " + PA.series(palier).length + " séries";
   return (DETAIL[palier] && DETAIL[palier][s.id]) || "";
 }
 const TAG_STATUT = { verrouille: '<span class="tag soon">Fermé</span>', en_cours: '<span class="tag actuel">En cours</span>', valide: '<span class="tag fait">Validé</span>', a_consolider: '<span class="tag essai">À consolider</span>' };
@@ -643,7 +660,7 @@ function renderAccueil() {
   const textes = LS.lire("mm.fiches") || {}, fiches = fichesVues().map(id => textes[id]).filter(Boolean);
   $("#app").innerHTML = `<div class="wrap">
     <div class="top"><h1>Salut${S.eleve.nom ? " " + esc(S.eleve.nom) : ""}</h1>${pastille()}</div>
-    ${enEssai() ? '<p class="note">Appareil parent : tes essais ne changent pas la progression de l\'élève. P0 à P7 sont ouverts pour tester.</p>' : ""}
+    ${enEssai() ? '<p class="note">Appareil parent : tes essais ne changent pas la progression de l\'élève. P0 à P7 et P13 sont ouverts pour tester.</p>' : ""}
     ${j != null ? `<p class="compte">Prochain contrôle ${j === 0 ? "<strong>aujourd'hui</strong>" : `dans <strong>${j}</strong> jour${j > 1 ? "s" : ""}`}.</p>` : ""}
     ${refuse ? '<p class="compte">Tes exercices restent sur cet appareil : demande à ton parent de te renvoyer ton lien.</p>' : ""}
     <div class="row"><button class="btn ghost small" onclick="plier(true)">Tout déplier</button><button class="btn ghost small" onclick="plier(false)">Tout replier</button></div>
@@ -655,7 +672,7 @@ function renderAccueil() {
       ${fiches.length ? `<ul class="fiches">${fiches.map(f => `<li>${esc(f)}</li>`).join("")}</ul>` : '<p class="sub">Chaque leçon terminée ajoute ici sa fiche réflexe.</p>'}
     </details>
     <button class="linkbtn" onclick="ouvrirParent()">Espace parent</button>
-    <p class="note">Mission Maths ${APP_VERSION} · lot B : bases B2 (carrés et racines) et B1 (fractions) ; lot 4a : repère, P6 et P7, leçons de P8, P10 et P11 ; révision G1 à G7.</p></div>`;
+    <p class="note">Mission Maths ${APP_VERSION} · lot 5a : trigonométrie (P13) ; lot B : bases B2 et B1 ; lot 4a : repère, P6 et P7, leçons de P8, P10 et P11 ; révision G1 à G7.</p></div>`;
   suivrePanneaux();
 }
 
@@ -748,19 +765,22 @@ async function chargerLecon(id) {
 }
 function memoriserFiche(f) { if (!f || !f.id) return; const fiches = LS.lire("mm.fiches") || {}; fiches[f.id] = f.texte; LS.ecrire("mm.fiches", fiches); }
 /* Une seule notion nouvelle par séance (cadre d'attention). Revoir une leçon déjà faite reste toujours possible. */
-function notionBloquee(palier) {
+/* P13 a trois leçons : chacune est une notion (D112). */
+const notionDe = (palier, section) => section === "lecon" ? palier : palier + ":" + section;
+function notionBloquee(palier, section) {
   if (enEssai()) return false;
   const p = PA.completerPalier(prog()[palier], palier);
-  return !p.fait.lecon && !!(SEANCE && SEANCE.leconNouvelle && SEANCE.leconNouvelle !== palier && !R.nouvelleSeanceRequise(SEANCE, Date.now()));
+  return !p.fait[section] && !!(SEANCE && SEANCE.leconNouvelle && SEANCE.leconNouvelle !== notionDe(palier, section) && !R.nouvelleSeanceRequise(SEANCE, Date.now()));
 }
 async function ouvrirLecon(palier, id, garderReprise) {
-  if (notionBloquee(palier)) { toast("Une seule nouvelle notion par séance. Celle-ci t'attend à la prochaine."); return; }
+  const section = PA.sectionDeLecon(palier, id);
+  if (notionBloquee(palier, section)) { toast("Une seule nouvelle notion par séance. Celle-ci t'attend à la prochaine."); return; }
   let pack; try { pack = await chargerLecon(id); } catch (e) { toast("Leçon indisponible : vérifie ta connexion."); return; }
   activite();
-  if (!PA.completerPalier(prog()[palier], palier).fait.lecon && !enEssai()) { SEANCE.leconNouvelle = palier; LS.ecrire(LF("seance"), SEANCE); }
-  LC = Object.assign(L.preparer(pack), { palierId: palier, remed: false });
+  if (!PA.completerPalier(prog()[palier], palier).fait[section] && !enEssai()) { SEANCE.leconNouvelle = notionDe(palier, section); LS.ecrire(LF("seance"), SEANCE); }
+  LC = Object.assign(L.preparer(pack), { palierId: palier, section, remed: false });
   // D104 : la leçon B2 ouverte depuis une explication de P5 ne remplace pas le point de reprise : « Reprendre » ramène à l'exercice
-  if (!garderReprise) majReprise(repriseVide({ palier, section: "lecon", lecon: id }));
+  if (!garderReprise) majReprise(repriseVide({ palier, section, lecon: id }));
   aller("lecon");
 }
 function ouvrirRemediation(palier) {
@@ -775,12 +795,12 @@ function ouvrirRemediation(palier) {
 const lienBaseHTML = code => { const b = X && PA.lienBases(X.palier, code); return b ? `<p><button class="btn ghost small" data-lien-base="${b}" onclick="revoirBase('${b}')">Revoir ${b} : ${esc(P.BASES.find(q => q.id === b).nom.toLowerCase())}</button></p>` : ""; };
 function revoirBase(id) { sauverReprise(); ouvrirLecon(id, PA.CONTENU[id].lecon, true); }
 function renderLecon() {
-  const l = LC, x = l.piege && l.piege.explication, fait = !l.remed && PA.completerPalier(prog()[l.palierId], l.palierId).fait.lecon;
+  const l = LC, x = l.piege && l.piege.explication, fait = !l.remed && PA.completerPalier(prog()[l.palierId], l.palierId).fait[l.section];
   $("#app").innerHTML = `<div class="wrap">
     <div class="top"><h1>${esc(l.titre)}</h1><span class="pill">${l.remed ? "Mini-leçon" : "Leçon"} · ${l.duree} min</span></div>
     <section class="bloc"><h2><span class="num">1</span>L'idée</h2><p class="idee">${esc(l.idee)}</p></section>
     <section class="bloc"><h2><span class="num">2</span>Un exemple, pas à pas</h2>
-      <p class="sub">${esc(l.exemple.consigne)}</p><div class="mscroll">${maths(l.exemple.enonce)}</div>${l.exemple.figure ? REP.svg(Object.assign({ titre: "Repère de l'exemple" }, l.exemple.figure)) : ""}
+      <p class="sub">${esc(l.exemple.consigne)}</p><div class="mscroll">${maths(l.exemple.enonce)}</div>${l.exemple.figure ? dessin(l.exemple.figure, "Repère de l'exemple") : ""}
       <div class="row"><button class="btn ghost small" onclick="plier(true)">Tout déplier</button><button class="btn ghost small" onclick="plier(false)">Tout replier</button></div>
       <div class="pas-a-pas">${l.exemple.lignes.map((p, i) => `<details class="pas"><summary>Étape ${i + 1} · ${esc(p.nom)}</summary><div class="mscroll">${maths(p.ligne)}</div><p class="sub">${esc(p.pourquoi)}</p></details>`).join("")}</div>
     </section>
@@ -799,7 +819,7 @@ function renderLecon() {
       <p class="note">${fichesVues().includes(l.fiche.id) ? "Elle est dans ton mémo." : l.remed ? "Elle ira dans ton mémo quand tu commences la série." : "Elle ira dans ton mémo après les 2 questions."}</p></section>
   </div>`;
 }
-function aToi() { lancerSerie(LC.palierId, "lecon", LC.aToi, { lecon: LC.pack, fiche: LC.fiche.id }); }
+function aToi() { lancerSerie(LC.palierId, LC.section || "lecon", LC.aToi, { lecon: LC.pack, fiche: LC.fiche.id }); }
 function commencerRemediation() { const id = LC.palierId; marquerFait(id, "remedLecon", LC.fiche.id); lancer(id, "remed"); }
 
 /* ---------- module Saisie par étapes + diagnostic + échelle d'aide ---------- */
@@ -826,7 +846,7 @@ function entrerEtape() {
   const et = Q.etapes[Q.k];
   if (et && et.p5) {
     if (et.id === "coefs") { Q.prev = null; if (!(Q.trous && Q.trous.coefs) && Q.mode !== "diag") Q.trous = casesCoefs(); return; }
-    if (et.aff) { Q.prev = null; return; }                                    // lot 4a : chaque étape est une seule réponse
+    if (et.aff || et.trig) { Q.prev = null; return; }                                    // lot 4a : chaque étape est une seule réponse
     if (et.geo) { Q.prev = GEO.lireDepart(et, Q.p5, Q.exo); return; }
     const d = S2.departEtape(et, Q.p5); Q.prev = d == null ? null : E.arbre(d); return;
   }
@@ -836,7 +856,7 @@ function ouvrirExo(repr) {
   const sp = X.exos[X.i];
   let exo; try { exo = GEN.creer(sp.gen, sp.niveau, sp.graine); } catch (e) { toast("Exercice indisponible."); return aller("accueil"); }
   // P5, série seul : étapes nommées, sans aide ni correction avant la fin, puis la démarche modèle (D56)
-  const p5 = exo.type === "second" || exo.type === "geo" || exo.type === "affine", seulP5 = p5 && X.mode === "seul" && !sp.jumeau, M5 = moteurDe(exo);
+  const p5 = ["second", "geo", "affine", "trigono"].includes(exo.type), seulP5 = p5 && X.mode === "seul" && !sp.jumeau, M5 = moteurDe(exo);
   const m = sp.jumeau || seulP5 ? "controle" : X.mode, modeP5 = m === "guide" || m === "semi" ? m : "complet";
   let etapes = exo.etapes;
   if (p5) etapes = M5.etapes(exo, modeP5, M5.etatInitial(exo));
@@ -875,7 +895,10 @@ function sauverReprise() {
 const clavierVisible = () => tactile || clavierPC;
 function clavierHTML() {
   // lot express (D71) : y, √, « ; », a, b, c ; les lettres en italique, pour ne jamais confondre x et ×
-  const t = [["x", "op lettre", "x", "Lettre x"], ["y", "op lettre", "y", "Lettre y"], ["a", "op lettre", "a", "Lettre a"], ["b", "op lettre", "b", "Lettre b"], ["c", "op lettre", "c", "Lettre c"], ["√", "op", "√", "Racine carrée"],
+  // lot 5a (D116) : pendant P13, la première rangée devient sin, cos, tan, °, ⁻¹, √
+  const lettres = [["x", "op lettre", "x", "Lettre x"], ["y", "op lettre", "y", "Lettre y"], ["a", "op lettre", "a", "Lettre a"], ["b", "op lettre", "b", "Lettre b"], ["c", "op lettre", "c", "Lettre c"], ["√", "op", "√", "Racine carrée"]];
+  const trigo = [["sin", "op fn", "sin ", "Sinus"], ["cos", "op fn", "cos ", "Cosinus"], ["tan", "op fn", "tan ", "Tangente"], ["°", "op", "°", "Degré"], ["⁻¹", "op", "⁻¹", "Fonction inverse"], ["√", "op", "√", "Racine carrée"]];
+  const t = [...(Q && Q.type === "trigono" ? trigo : lettres),
     ["7"], ["8"], ["9"], ["(", "op"], [")", "op"], ["⌫", "op", "del", "Effacer"],
     ["4"], ["5"], ["6"], [";", "op", ";", "Point-virgule"], ["²", "op", "²", "Au carré"], ["/", "op", "/", "Divisé par"],
     ["1"], ["2"], ["3"], ["+", "op"], ["−", "op", "−", "Moins"], ["=", "op"],
@@ -894,7 +917,8 @@ function touche(k) {
   const c = champActif(); if (!c || c.disabled) return;
   if (k === "ok") return validerLigne();
   const s = c.selectionStart == null ? c.value.length : c.selectionStart, e = c.selectionEnd == null ? s : c.selectionEnd;
-  if (k === "del") { if (s !== e) c.setRangeText("", s, e, "end"); else if (s > 0) c.setRangeText("", s - 1, s, "end"); }
+  if (k === "del") { const bloc = /(?:(?:sin|cos|tan)(?:⁻¹)? ?|⁻¹)$/.exec(c.value.slice(0, s)); if (s !== e) c.setRangeText("", s, e, "end"); else if (s > 0) c.setRangeText("", s - (bloc ? (/⁻¹$/.test(bloc[0]) ? 2 : bloc[0].length) : 1), s, "end"); }   // « sin » et « ⁻¹ » s'effacent d'un coup
+  else if (k === "⁻¹" && s === e && c.value[s - 1] === " ") c.setRangeText(k, s - 1, s, "end");
   else if (k === "g") { const p = Math.max(0, s - 1); c.setSelectionRange(p, p); }
   else if (k === "d") { const p = Math.min(c.value.length, e + 1); c.setSelectionRange(p, p); }
   else c.setRangeText(k, s, e, "end");
@@ -931,7 +955,7 @@ function fbHTML() {
 function corrigeHTML(ouvert) {
   return `<details class="panel"${ouvert ? " open" : ""}><summary><h2>Démarche modèle à recopier</h2></summary>
     <div class="modele">${Q.exo.corrige.map(p => `<div class="pas"><div class="mscroll">${maths(p.ligne)}</div><small>${esc(p.pourquoi)}</small></div>`).join("")}</div>
-    ${Q.exo.figureCorrige ? REP.svg(Object.assign({ titre: "Le repère corrigé" }, Q.exo.figureCorrige)) : ""}</details>`;
+    ${Q.exo.figureCorrige ? dessin(Q.exo.figureCorrige, "Le repère corrigé") : ""}</details>`;
 }
 /* Lot 4a : placer un point (le repère à toucher, D90) ou choisir le sens de variation (3 boutons, D89). */
 const etapeActive = () => Q && !Q.fini ? Q.etapes[Q.k] : null;
@@ -955,7 +979,7 @@ function choisir(mot) { if (!Q || Q.fini) return; Q.choixMot = mot; validerLigne
 function champHTML(cv) {
   const et0 = etapeActive();
   if (et0 && et0.type === "placer") return `<div class="placer">${repereActif()}<button class="btn" onclick="validerLigne()">Valider</button></div>`;
-  if (et0 && et0.type === "choix") return `<div class="choix" role="group" aria-label="Sens de variation">${(et0.choix || []).map(m => `<button class="btn ghost" onclick="choisir('${m}')">${esc(m)}</button>`).join("")}</div>`;
+  if (et0 && et0.type === "choix") return `<div class="choix" role="group" aria-label="${esc(et0.nom)}">${(et0.choix || []).map(m => `<button class="btn ghost" onclick="choisir('${m}')">${esc(m)}</button>`).join("")}</div>`;
   if (Q.trous) return `<div class="trous m" id="trous">${Q.trous.jetons.map(j => j.fixe != null ? `<span class="c">${esc(j.fixe)}</span>`
     : `<input class="trou${(Q.trous.fautes || []).includes(j.trou) ? " ko" : ""}" data-i="${j.trou}" data-sorte="${j.sorte}" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="${j.label ? "Valeur de " + j.label : "Case " + (j.trou + 1) + (j.sorte === "signe" ? " : un signe" : "")}"${cv && tactile ? ' inputmode="none"' : ""} size="${j.sorte === "signe" ? 1 : 4}" value="${esc((Q.trous.valeurs || [])[j.trou] || "")}">`).join("")}</div>
     ${cv ? "" : '<button class="btn small" onclick="validerLigne()">Valider</button>'}`;
@@ -997,10 +1021,10 @@ function renderExo() {
   const fin = Q.fini ? `<div class="fb ${Q.bilan.cls} pop"><h3>${esc(Q.bilan.titre)}</h3>${Q.bilan.texte ? `<p>${esc(Q.bilan.texte)}</p>` : ""}
       <div class="actions"><button class="btn" id="suite" onclick="exoSuivant()">${X.i + 1 < n ? (X.section === "diagnostic" ? "Question suivante" : "Exercice suivant") : "Voir le bilan"}</button></div></div>
       ${direct ? verdictControleHTML() : ""}${montrerCorrige ? corrigeHTML(Q.mode === "seul" || direct) : Q.fini && Q.mode !== "controle" && Q.mode !== "diag" ? corrigeHTML(false) : ""}` : "";
-  const titre = sp.jumeau ? "Exercice jumeau · sans aide" : (X.section === "lecon" ? "À toi" : PA.NOMS[X.section] || "À toi") + " · " + (X.section === "diagnostic" ? "question " : "exercice ") + (X.i + 1) + " sur " + n;
+  const titre = sp.jumeau ? "Exercice jumeau · sans aide" : (PA.estLecon(X.section) ? "À toi" : PA.NOMS[X.section] || "À toi") + " · " + (X.section === "diagnostic" ? "question " : "exercice ") + (X.i + 1) + " sur " + n;
   $("#focus").innerHTML = `
     <div class="xtete"><span class="titre">${esc(titre)}</span>${barreBloc()}<div class="dots" aria-hidden="true">${dots}</div></div>
-    <div class="enonce${cv && !Q.fini ? " compact" : ""}"><div class="in"><div class="cons">${esc(exo.consigne)}</div><div class="mscroll">${maths(exo.enonce)}</div>${exo.figure ? `<div class="figure">${REP.svg(Object.assign({ titre: "Repère avec le point " + (exo.nom || "") }, exo.figure))}</div>` : ""}${exo.formules && Q.mode !== "diag" ? `<div class="formules">${esc(typeof exo.formules === "string" ? exo.formules : "Δ = b² − 4ac · x = (−b ± √Δ) ÷ 2a")}</div>` : ""}</div></div>
+    <div class="enonce${cv && !Q.fini ? " compact" : ""}"><div class="in"><div class="cons">${esc(exo.consigne)}</div><div class="mscroll">${maths(exo.enonce)}</div>${exo.figure ? `<div class="figure">${dessin(exo.figure, "Repère avec le point " + (exo.nom || ""))}</div>` : ""}${exo.formules && Q.mode !== "diag" && !(exo.formulesAide && (Q.mode === "controle" || Q.mode === "seul")) ? `<div class="formules">${esc(typeof exo.formules === "string" ? exo.formules : "Δ = b² − 4ac · x = (−b ± √Δ) ÷ 2a")}</div>` : ""}</div></div>
     <div id="lignes"><div class="in">${corps}<div id="fb" aria-live="polite">${Q.fini ? "" : fbHTML()}</div>${fin}</div></div>
     ${cv && !Q.fini ? clavierHTML() : ""}`;
   brancherClavier(); brancherRepere();
@@ -1061,7 +1085,10 @@ const BRAVO = {
   reecrire: ["Bien réécrit : le terme en x d'abord.", "Même droite, dans le bon ordre."], m: ["Bonne pente, signe compris.", "m juste : le nombre collé au x."],
   b: ["b juste, avec son signe.", "Bon départ : b garde son signe."], oy: ["x = 0 sur cet axe : bien vu.", "Bon point sur l'axe des ordonnées."],
   variation: ["Le signe de m a parlé : bon sens.", "Bonne lecture de la pente."], equation: ["Équation juste : m devant x, b seul.", "Bonne droite."],
-  t1: ["Bon départ, sur l'axe vertical.", "Point de départ bien placé."], t2: ["2e point sur la droite : bien tracé.", "La pente est respectée."]
+  t1: ["Bon départ, sur l'axe vertical.", "Point de départ bien placé."], t2: ["2e point sur la droite : bien tracé.", "La pente est respectée."],
+  nom: ["Bien vu : c'est ce côté.", "Bon côté, depuis cet angle."], role: ["Bien nommé.", "Vu de cet angle, c'est ça."], fonction: ["La formule contient tes deux côtés.", "Bon choix : elle relie les deux côtés."],
+  calc: ["Ligne de calcul juste. À la calculatrice, maintenant.", "Bien isolé. Elle rapporte des points sur ta copie."], res: ["Résultat juste, bien arrondi.", "Calculatrice bien réglée, bon arrondi."],
+  valeur: ["Bon rapport.", "Les deux bons côtés, dans le bon ordre."], autre: ["Bien déduit : 90° à eux deux.", "Les trois angles font bien 180°."]
 };
 let tourBravo = 0;
 function bravo(id, avant) {
@@ -1303,7 +1330,7 @@ function finExo() {
     else if (nbErreurs === 1) bilan = { cls: "faux", titre: "Une seule erreur, à la ligne " + (r.premiereErreur + 1) + ".", texte: "Le reste est juste à partir de ta ligne. Résultat attendu : " + exo.reponseTexte + "." };
     else bilan = { cls: "faux", titre: nbErreurs > 1 ? nbErreurs + " lignes à revoir." : "Ce n'est pas le bon résultat.", texte: "Résultat attendu : " + exo.reponseTexte + "." };
   } else if (Q.mode === "controle") {
-    if (Q.type === "second" || Q.type === "geo" || Q.type === "affine") { const sc = MOT().score(Q.journal, Q.etapes); points = sc.points; total = sc.total; }       // 1 point par étape de SON chemin (D54)
+    if (["second", "geo", "affine", "trigono"].includes(Q.type)) { const sc = MOT().score(Q.journal, Q.etapes); points = sc.points; total = sc.total; }       // 1 point par étape de SON chemin (D54)
     else { points = Q.journal.filter(l => l.juste).length; total = Q.etapes.length; }
     resultatJuste = points === total;
     if (Q.seulP5) bilan = resultatJuste ? { cls: "bon", titre: "Tout juste, sans aide.", texte: "Sur ta copie, écris chaque ligne comme ici." }
@@ -1342,7 +1369,7 @@ function finExo() {
 /* Fin d'une série : ce qu'elle valide (D38), l'examen (80 %), le diagnostic (placement). */
 function finSerie() {
   const id = X.palier, sec = X.section;
-  if (sec === "lecon") { marquerFait(id, "lecon", X.fiche); X.issue = {}; return; }
+  if (PA.estLecon(sec)) { marquerFait(id, sec, X.fiche); X.issue = {}; return; }
   if (sec === "diagnostic") {
     const res = X.resultats.map(r => ({ notion: r.notion, juste: r.resultatJuste }));
     const { paliers, bilan } = PA.apresDiagnostic(prog(), res, Date.now());
@@ -1407,13 +1434,13 @@ function renderBilan() {
   let titre, texte = "";
   if (sec === "examen") {
     titre = is.reussi ? "Palier " + id + " validé !" : "Examen : " + is.pct + " %";
-    texte = is.reussi ? is.pct + " % (" + is.pts + " points sur " + is.tot + ")." + (PA.estBase(id) ? " La base " + id + " est acquise." : " Le palier suivant est ouvert.")
+    texte = is.reussi ? is.pct + " % (" + is.pts + " points sur " + is.tot + ")." + (PA.estBase(id) ? " La base " + id + " est acquise." : PA.estLibre(id) ? " Le palier " + id + " est acquis." : " Le palier suivant est ouvert.")
       : is.pts + " points sur " + is.tot + " : il faut 80 %. " + (is.codes.length ? "Ce qui coince : " + is.codes.map(c => D.CATALOGUE[c].nom.toLowerCase()).join(" et ") + ". " : "") + "Mini-leçon, 4 exercices, puis un nouvel examen.";
   } else if (sec === "diagnostic") {
     titre = "Test diagnostic terminé";
     texte = (is.depart && PA.LIVRES.includes(is.depart) ? "Tu commences au palier " + is.depart + " : " + P.PALIERS.find(p => p.id === is.depart).nom.toLowerCase() + "." : "P1 à P5 sont acquis.")
       + " " + ["P1", "P2", "P3", "P4", "P5"].filter(k => is.bilan && is.bilan[k]).map(k => k + " : " + is.bilan[k].justes + "/" + is.bilan[k].total).join(" · ");
-  } else if (sec === "lecon") titre = "Leçon terminée";
+  } else if (PA.estLecon(sec)) titre = "Leçon terminée";
   else {
     titre = is.aRefaire ? "Série à refaire" : "Série terminée";
     texte = is.aRefaire ? "Plus de la moitié de tes lignes ont été complétées ou recopiées. Refais-la avec d'autres nombres : c'est comme ça qu'on progresse."
@@ -1423,11 +1450,11 @@ function renderBilan() {
   $("#app").innerHTML = `<div class="wrap">
     <div class="top"><h1>${esc(titre)}</h1>${pastille()}</div>
     ${texte ? `<p>${esc(texte)}</p>` : ""}
-    ${sec === "lecon" ? `<p class="fiche">${esc((LS.lire("mm.fiches") || {})[X.fiche] || "")}</p><p class="note">Cette fiche est maintenant dans ton mémo.</p>` : ""}
+    ${PA.estLecon(sec) ? `<p class="fiche">${esc((LS.lire("mm.fiches") || {})[X.fiche] || "")}</p><p class="note">Cette fiche est maintenant dans ton mémo.</p>` : ""}
     <div class="row"><button class="btn ghost small" onclick="plier(true)">Tout déplier</button><button class="btn ghost small" onclick="plier(false)">Tout replier</button></div>
     ${corrections}
     <div class="row">${suiv ? `<button class="btn" onclick="sectionSuivante()">Section suivante : ${esc(PA.NOMS[suiv].toLowerCase())}</button>` : ""}
-      ${sec !== "diagnostic" && sec !== "examen" ? `<button class="btn ghost" onclick="lancer('${id}','${sec}')">${sec === "lecon" ? "Revoir la leçon" : "Refaire avec d'autres nombres"}</button>` : ""}
+      ${sec !== "diagnostic" && sec !== "examen" ? `<button class="btn ghost" onclick="lancer('${id}','${sec}')">${PA.estLecon(sec) ? "Revoir la leçon" : "Refaire avec d'autres nombres"}</button>` : ""}
       <button class="btn ghost" onclick="aller('accueil')">Accueil</button></div>
   </div>`;
 }
@@ -1600,7 +1627,7 @@ async function demarrerFamille(initial) {
   S = completer(S); LS.ecrire(LF("etat"), S);
   if (vue === "appairage" || vue === "pin") vue = "accueil";
   render();
-  Promise.all(PA.LIVRES.concat(PA.LECONS_SEULES, PA.BASES_LIVREES).filter(id => PA.CONTENU[id].lecon).map(id => chargerLecon(PA.CONTENU[id].lecon).catch(() => null))).then(() => { if (vue === "accueil") render(); });
+  Promise.all(PA.LIVRES.concat(PA.LECONS_SEULES, PA.BASES_LIVREES).flatMap(id => PA.lecons(id)).map(l => chargerLecon(l).catch(() => null))).then(() => { if (vue === "accueil") render(); });
   await initSync();
   if (vue === "accueil" || vue === "parent") render(); else majPastille();
 }

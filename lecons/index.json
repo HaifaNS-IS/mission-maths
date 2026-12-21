@@ -72,6 +72,24 @@
       "palier": "B1",
       "version": "1.0",
       "fichier": "lecons/LECO-B01-A.json"
+    },
+    {
+      "pack_id": "LECO-N13-A",
+      "palier": "P13",
+      "version": "1.0",
+      "fichier": "lecons/LECO-N13-A.json"
+    },
+    {
+      "pack_id": "LECO-N13-B",
+      "palier": "P13",
+      "version": "1.0",
+      "fichier": "lecons/LECO-N13-B.json"
+    },
+    {
+      "pack_id": "LECO-N13-C",
+      "palier": "P13",
+      "version": "1.0",
+      "fichier": "lecons/LECO-N13-C.json"
     }
   ]
 }

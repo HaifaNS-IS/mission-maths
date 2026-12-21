@@ -156,6 +156,7 @@
   /* ---------- marche 1 : l'explication, première ou deuxième formulation ---------- */
   function expliquer(type, d, variante) {
     if (d && d.aff && MM.affine) return MM.affine.expliquer(d, variante);         // repère et fonctions affines (lot 4a)
+    if (d && d.trig && MM.trigono) return MM.trigono.expliquer(d, variante);       // trigonométrie (lot 5a)
     if (d && d.geo && MM.geo) return MM.geo.expliquer(d, variante);               // géométrie (lot express)
     if (d && d.p5 && MM.second) return MM.second.expliquer(d, variante);          // second degré (lot 3)
     return type === "nombre" || type === "coefs" ? N.expliquer(d, variante) : D.expliquer(d, variante);

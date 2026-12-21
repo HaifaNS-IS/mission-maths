@@ -998,6 +998,79 @@ const code = async (page, chiffres) => { for (const k of chiffres) await page.ge
     egal(b1.meilleurExamen, 100);
     egal(await pe.evaluate(() => P.palierActuel(prog())), avant);
   });
+  /* ================= lot 5a : P13 trigonométrie (D112 à D116) ================= */
+  /* Tape une ligne de trigonométrie au clavier maths : « sin », « cos », « tan » et « ⁻¹ » sont des touches entières. */
+  const taperTrigo = async (page, t) => { for (const m of t.replace(/\s/g, "").match(/sin|cos|tan|⁻¹|./g)) { const k = { sin: "sin ", cos: "cos ", tan: "tan " }[m] || (m === "-" ? "−" : m === "÷" ? "/" : m); const b = page.locator(`#clavier button[data-k="${k}"]`); if (!(await b.count())) throw new Error("touche absente : " + m); await b.tap(); } };
+  const ligneTrigo = async (page, t) => { await taperTrigo(page, t); await valider(page); };
+  const toucheChoix = async (page, mot) => { await page.locator(".choix button", { hasText: new RegExp("^" + mot + "$") }).tap(); await pause(60); };
+  /* La bonne réponse de l'étape en cours, calculée par le moteur ; un bouton ou une ligne tapée. */
+  const etapeTrigo = async page => { const [type, t] = await page.evaluate(() => { const e = Q.etapes[Q.k]; return [e.type, e.type === "choix" ? e.attendu : e.attendu.slice(e.prefixe.length).replace(/^.*[=≈] /, "")]; }); type === "choix" ? await toucheChoix(page, t) : await ligneTrigo(page, t); };
+  await verif("P13 chez l'élève : ouvert d'office sans changer le palier actuel ; 9 sections, leçon puis série trois fois ; examen fermé", async () => {
+    await pe.evaluate(() => { SEANCE.leconNouvelle = null; aller("accueil"); });
+    const avant = await pe.evaluate(() => P.palierActuel(prog()));
+    await ouvrirPalier(pe, "P13");
+    const t = await pe.textContent("details[data-k='P13']");
+    vrai(/En cours/.test(await pe.textContent("details[data-k='P13'] > summary")), t.slice(0, 200)); egal(await pe.locator("details[data-k='P13'] .etape").count(), 9);
+    vrai(/Fermé : finis les 5 séries/.test(t) && /Calculer un angle/.test(t) && !/Bientôt/.test(t), t); egal(await pe.evaluate(() => P.palierActuel(prog())), avant);
+    vrai(await pasDeDefilementHorizontal(pe)); egal((await petitsBoutons(pe)).join(" | "), "");
+    await pe.screenshot({ path: SHOTS + "/13-p13-accueil.png", fullPage: true });
+  });
+  await verif("leçon 13-1 : le triangle est dessiné, le piège échange opposé et adjacent ; la leçon 13-2 attend la séance suivante", async () => {
+    await pe.locator("details[data-k='P13'] .etape").nth(0).tap();
+    await attendre(() => pe.evaluate(() => vue === "lecon"), 5000, "leçon 13-1");
+    egal(await pe.textContent("h1"), "Nommer les côtés, choisir sin, cos ou tan"); egal(await pe.locator("svg.tri").count(), 1);
+    vrai(/opposé : /.test(await pe.textContent(".bloc.piege"))); vrai(await pasDeDefilementHorizontal(pe));
+    await pe.screenshot({ path: SHOTS + "/13-lecon-1.png", fullPage: true });
+    await pe.getByRole("button", { name: "Faire les 2 questions" }).tap();
+    for (let i = 0; i < 2; i++) { for (let k = 0; k < 5 && !(await pe.evaluate(() => Q.fini)); k++) await etapeTrigo(pe); await suite(pe); }
+    egal(await pe.textContent("h1"), "Leçon terminée"); vrai(await pe.evaluate(() => !!prog().P13.fait.lecon && !prog().P13.fait.lecon2), "leçon 1 pas cochée");
+    await pe.evaluate(() => lancer("P13", "lecon2")); await pause(300); egal(await pe.evaluate(() => vue), "bilan", "la 2e notion s'ouvre dans la même séance");
+    await pe.evaluate(() => { SEANCE.leconNouvelle = null; lancer("P13", "lecon2"); }); await attendre(() => pe.evaluate(() => vue === "lecon"), 5000, "leçon 13-2");
+    egal(await pe.textContent("h1"), "Calculer un côté"); await pe.screenshot({ path: SHOTS + "/13-lecon-2.png", fullPage: true });
+  });
+  const vus = async (page, nom) => { const b = await page.evaluate(() => { const r = s => { const e = document.querySelector(s); if (!e) return null; const q = e.getBoundingClientRect(); return { haut: q.top, bas: q.bottom }; }; return { tri: r(".enonce svg.tri"), enonce: r(".enonce"), champ: r("#champ"), clavier: r("#clavier"), hauteur: innerHeight }; });
+    vrai(b.tri && b.tri.bas - b.tri.haut >= 110 && visible(b.enonce, b.hauteur) && b.champ.haut >= b.enonce.bas - 1 && b.champ.bas <= b.clavier.haut + 1 && b.clavier.bas <= b.hauteur + 1, nom + " " + JSON.stringify(b)); };
+  await verif("P13 guidé, un côté : boutons, puis « 15 × sin 35 » au clavier ; triangle, énoncé et champ visibles ensemble (380 × 800 et 375 × 667)", async () => {
+    await exoP(pe, "P13", "guide2", "cote", 1, 3);
+    for (let k = 0; k < 3; k++) await etapeTrigo(pe);
+    egal(await pe.evaluate(() => Q.etapes[Q.k].id), "calc"); vrai(/sin 30|cos|tan|sin/.test(await pe.textContent("#clavier")) && !(await pe.locator('#clavier button[data-k="x"]').count()), "rangée sin, cos, tan absente");
+    await vus(pe, "grand"); await pe.screenshot({ path: SHOTS + "/13-cote-clavier.png" });
+    await pe.setViewportSize({ width: 375, height: 667 }); await pause(150); await vus(pe, "petit"); await pe.screenshot({ path: SHOTS + "/13-cote-petit.png" });
+    await pe.setViewportSize(TELEPHONE.viewport); await pause(100);
+    const f = await pe.evaluate(() => Q.exo.fausses.find(x => x.etape === "calc" && x.code === "TRIG-OP").saisie);
+    await ligneTrigo(pe, f); egal(await titreFb(pe), "Multiplier au lieu de diviser, ou l'inverse");
+    const bonne = await pe.evaluate(() => MM.trigono.cent(Q.exo.x1)); vrai(!(await pe.textContent("#fb")).includes(bonne), "valeur juste donnée");
+    await vider(pe); await taperTrigo(pe, "sin"); await pe.locator('#clavier button[data-k="del"]').tap(); egal(await pe.inputValue("#champ"), "", "« sin » s'efface d'un coup");
+    await etapeTrigo(pe); egal(await pe.evaluate(() => Q.etapes[Q.k].id), "res");
+    const rad = await pe.evaluate(() => Q.exo.fausses.find(x => x.etape === "res" && x.code === "RADIANS").saisie);
+    await ligneTrigo(pe, rad); egal(await titreFb(pe), "Calculatrice pas en degrés"); await vider(pe);
+    // « Reprendre » : même étape, même ligne de calcul gardée
+    const avant = await pe.evaluate(() => [Q.exo.enonce, Q.k, Q.acceptees.length].join("|")); await pe.tap("#bRetour"); await pe.evaluate(() => aller("accueil")); await pe.tap("#bReprendre");
+    egal(await pe.evaluate(() => [Q.exo.enonce, Q.k, Q.acceptees.length].join("|")), avant); await etapeTrigo(pe); vrai(await pe.evaluate(() => Q.fini), "résultat refusé");
+    await pe.screenshot({ path: SHOTS + "/13-cote-fini.png" });
+  });
+  await verif("P13 guidé, un angle : ⁻¹ se colle à tan ; les formules sont affichées avec aide, cachées sans aide", async () => {
+    await exoP(pe, "P13", "guide3", "angle", 2, 5); vrai(/sin = opp/.test(await pe.textContent(".enonce")), "formules absentes avec aide");
+    for (let k = 0; k < 3; k++) await etapeTrigo(pe);
+    await taperTrigo(pe, "tan⁻¹("); egal(await pe.inputValue("#champ"), "tan⁻¹("); await vider(pe);
+    for (let k = 0; k < 3 && !(await pe.evaluate(() => Q.fini)); k++) await etapeTrigo(pe); vrai(await pe.evaluate(() => Q.fini));
+    await exoP(pe, "P13", "seul", "angle", 2, 5); vrai(!/sin = opp/.test(await pe.textContent(".enonce")), "formules visibles sans aide"); egal(await pe.evaluate(() => Q.mode + Q.etapes.length), "controle2");
+  });
+  await verif("examen P13 : 10 questions, tout juste → P13 validé, FINAL reste fermé, le palier actuel ne bouge pas", async () => {
+    const avant = await pe.evaluate(() => P.palierActuel(prog()));
+    await pe.evaluate(() => { const o = clone(prog()); o.P13 = PA.completerPalier(o.P13, "P13"); for (const s of PA.ordre("P13")) if (s !== "examen") o.P13.fait[s] = true; ecrirePaliers(o); aller("accueil"); lancer("P13", "examen"); });
+    egal(await pe.evaluate(() => X.exos.length + " " + Q.mode), "10 controle");
+    for (let i = 0; i < 10; i++) { for (let k = 0; k < 6 && !(await pe.evaluate(() => Q.fini)); k++) await etapeTrigo(pe); vrai(await pe.evaluate(() => Q.fini), "question " + (i + 1) + " : " + await pe.evaluate(() => Q.exo.enonce)); if (i === 6) await pe.screenshot({ path: SHOTS + "/13-examen.png" }); await suite(pe); }
+    egal(await pe.textContent("h1"), "Palier P13 validé !"); vrai(/Le palier P13 est acquis/.test(await pe.textContent("#app")));
+    const d = await attendre(async () => { const x = await lireBase("suivi/app"); return x && x.paliers && x.paliers.P13 && x.paliers.P13.statut === "valide" ? x.paliers : null; }, 8000, "P13 validé dans la base");
+    egal(d.P13.meilleurExamen, 100); egal(d.FINAL ? d.FINAL.statut : "verrouille", "verrouille"); egal(await pe.evaluate(() => P.palierActuel(prog())), avant);
+  });
+  await verif("PC de l'élève : « 7/tan(35) » et « sin-1(6/10) » au clavier physique ; le triangle suit", async () => {
+    const p = pc.page; await p.evaluate(() => { lancer("P13", "seul"); X.exos[0] = { gen: "cote", niveau: 2, graine: 4 }; ouvrirExo(null); });
+    const t = await p.evaluate(() => Q.etapes[0].attendu.slice(Q.etapes[0].prefixe.length).replace(" ÷ ", "/").replace(/(sin|cos|tan) (\d+)°/, "$1($2)"));
+    await p.fill("#champ", t); await p.press("#champ", "Enter"); await pause(80); egal(await p.evaluate(() => Q.journal[0].statut), "juste", t); egal(await p.locator(".enonce svg.tri").count(), 1);
+    await p.evaluate(() => aller("accueil"));
+  });
   await verif("D104 : en P5, sous l'explication DELTA-SQ, « Revoir B2 » ouvre la leçon B2 ; « Reprendre » ramène à l'exercice de P5", async () => {
     await pp.evaluate(() => aller("accueil"));
     await exoP(pp, "P5", "guide", "eq2ref", 1, 0);
@@ -1026,6 +1099,8 @@ const code = async (page, chiffres) => { for (const k of chiffres) await page.ge
     vrai(/Validé/.test(ligneB2) && /100 %/.test(ligneB2), ligneB2);
     const ligneB1 = await pp.evaluate(() => { const tr = [...document.querySelectorAll("tr")].find(t => /B1 · Fractions/.test(t.textContent)); return tr ? tr.textContent : ""; });
     vrai(/Validé/.test(ligneB1) && /100 %/.test(ligneB1), ligneB1);
+    const ligneP13 = await pp.evaluate(() => { const tr = [...document.querySelectorAll("tr")].find(t => /P13 · Trigonométrie/.test(t.textContent)); return tr ? tr.textContent : ""; });
+    vrai(/Validé/.test(ligneP13) && /100 %/.test(ligneP13), ligneP13);
     await pp.evaluate(() => aller("accueil"));
   });
   /* ================= clé oubliée, lien abîmé, refus de la base ================= */

@@ -9,7 +9,7 @@ test("paliers : P10 à P13 ajoutés entre P9 et l'examen final, dans l'ordre du 
   o.P9.statut = "en_cours"; egal(P.apresExamen(o, "P9", 8, 10, 1).P10.statut, "en_cours", "P9 validé ouvre P10");
 });
 test("livrés : P0 à P7 avec séries et examen ; P8, P10, P11 avec la leçon seule", () => {
-  egal(PA.LIVRES.join(), "P0,P1,P2,P3,P4,P5,P6,P7");
+  egal(PA.LIVRES.join(), "P0,P1,P2,P3,P4,P5,P6,P7,P13");
   egal(PA.LECONS_SEULES.join(), "P8,P10,P11");
   for (const id of PA.LECONS_SEULES) { vrai(PA.CONTENU[id].lecon, id); vrai(!PA.CONTENU[id].guide && !PA.CONTENU[id].examen, id + " : pas de série au lot 4a"); }
 });
@@ -29,7 +29,7 @@ test("P7 : examen au format du tableau de l'ex. 3a (2 lignes y = mx + b, une con
 });
 test("D85 : leçons toujours ouvertes, même palier fermé ; P9 et P12 sans leçon", () => {
   for (const id of ["P1", "P5", "P6", "P7", "P8", "P10", "P11"]) vrai(PA.leconOuverte(id), id);
-  for (const id of ["P0", "P9", "P12", "P13", "FINAL", "G1"]) vrai(!PA.leconOuverte(id), id);
+  for (const id of ["P0", "P9", "P12", "FINAL", "G1"]) vrai(!PA.leconOuverte(id), id);
 });
 test("D82 + D85 : séries de P1 à P7 ouvertes d'office jusqu'au 29/11 inclus, fermées le 30/11 ; jamais P8 ni au-delà", () => {
   for (const id of ["P1", "P2", "P3", "P4", "P5", "P6", "P7"]) { vrai(PA.ouvertDoffice(id, "2026-11-25"), id); vrai(PA.ouvertDoffice(id, "2026-11-29"), id); vrai(!PA.ouvertDoffice(id, "2026-11-30"), id + " le 30/11"); }

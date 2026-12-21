@@ -1,0 +1,40 @@
+{
+  "pack_id": "LECO-N13-C",
+  "categorie": "lecon",
+  "palier": "P13",
+  "niveau": 4,
+  "version": "1.0",
+  "source": "Mission Maths, lot 5a : trigonométrie, format de la fiche de révision de la prof (exercices 7 à 9)",
+  "verifie_le": "2026-12-21",
+  "statut": "vérifié (script)",
+  "lecon": {
+    "id": "trigo-angle",
+    "titre": "Calculer un angle",
+    "duree_min": 4,
+    "idee": "sin⁻¹, cos⁻¹ et tan⁻¹ font le chemin retour : du rapport vers l'angle.",
+    "exemple": {
+      "gen": "angle",
+      "niveau": 1,
+      "graine": 1
+    },
+    "piege": {
+      "code": "RADIANS",
+      "parade": "Avant de commencer, tape sin 30 : il faut lire 0,5."
+    },
+    "a_toi": [
+      {
+        "gen": "angle",
+        "niveau": 1
+      },
+      {
+        "gen": "angle",
+        "niveau": 2
+      }
+    ],
+    "fiche": {
+      "id": "F-P13-ANGLE",
+      "texte": "Angle cherché : la touche ⁻¹, et la calculatrice en degrés."
+    }
+  },
+  "questions": []
+}

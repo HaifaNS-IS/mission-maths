@@ -1,0 +1,40 @@
+{
+  "pack_id": "LECO-N13-B",
+  "categorie": "lecon",
+  "palier": "P13",
+  "niveau": 4,
+  "version": "1.0",
+  "source": "Mission Maths, lot 5a : trigonométrie, format de la fiche de révision de la prof (exercices 7 à 9)",
+  "verifie_le": "2026-12-21",
+  "statut": "vérifié (script)",
+  "lecon": {
+    "id": "trigo-cote",
+    "titre": "Calculer un côté",
+    "duree_min": 4,
+    "idee": "On écrit le rapport, puis on isole le côté cherché.",
+    "exemple": {
+      "gen": "cote",
+      "niveau": 2,
+      "graine": 1
+    },
+    "piege": {
+      "code": "TRIG-OP",
+      "parade": "Écris le rapport en entier : côté cherché en haut, ou en bas ?"
+    },
+    "a_toi": [
+      {
+        "gen": "cote",
+        "niveau": 1
+      },
+      {
+        "gen": "cote",
+        "niveau": 2
+      }
+    ],
+    "fiche": {
+      "id": "F-P13-COTE",
+      "texte": "Côté cherché en haut du rapport : on multiplie ; en bas : on divise."
+    }
+  },
+  "questions": []
+}
