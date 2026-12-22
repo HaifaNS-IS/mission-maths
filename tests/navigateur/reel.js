@@ -163,7 +163,7 @@ const code = async (page, c) => { for (const k of c) await page.getByRole("butto
     await pe.evaluate(() => { X = { palier: "P6", section: "guide", mode: "guide", exos: [{ gen: "placer", niveau: 2, graine: 4 }], i: 0, resultats: [], lecon: null, fiche: null }; ouvrirExo(null); });
     const [x, y] = await pe.evaluate(() => Q.exo.pt);
     const b = await pe.locator("svg[data-repere]").boundingBox(), f = v => (16 + (v + 6) * 24) / 320;
-    await pe.touchscreen.tap(b.x + f(x) * b.width, b.y + (1 - f(y)) * b.height);
+    await MOT.libre(pe); await pe.touchscreen.tap(b.x + f(x) * b.width, b.y + (1 - f(y)) * b.height);
     await pe.getByRole("button", { name: "Valider" }).tap();
     await attendre(() => pe.evaluate(() => Q.fini), 5000, "point accepté");
     const tentatives = async () => (await lister("suivi/app/tentatives")).map(d => decoder({ mapValue: { fields: d.fields || {} } }));

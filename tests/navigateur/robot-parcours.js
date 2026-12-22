@@ -78,6 +78,14 @@ function parcours(nav, { ouvrirPage }) {
     await page.recharger(); vrai(!(await page.evaluate(() => $("#bReprendre").disabled)), "« Reprendre » est grisé"); await page.locator("#bReprendre").tap(); await page.waitForTimeout(80); egal(await page.evaluate(() => [Q.exo.enonce, Q.k, Q.essais].join("|")), avant); vrai(await page.locator("#fb .fb.faux").count(), "l'explication a disparu (Q27)");
   });
 
+  /* R10 : tous les boutons du bilan de B2, quand il vient de P5 */
+  p("R10 : « Revoir B2 », les 2 questions, « Revoir la leçon » (deux fois), Retour : « Reprendre » ramène toujours à l'exercice de P5", async page => {
+    await page.tout(); await page.serie("P5", "guide", "guide", [{ gen: "delta", niveau: 1, graine: 1 }, { gen: "deg2", niveau: 1, graine: 2 }]); await page.evaluate(() => { ROBOT.jouer(Q.exo.erreurs["DELTA-SQ"][0].split(":")[1]); }); const avant = await page.evaluate(() => Q.exo.enonce);
+    await page.locator("#fb [data-lien-base='B2']").tap(); await page.waitForTimeout(200);
+    for (let k = 0; k < 2; k++) { await page.evaluate(() => aToi()); await page.evaluate(JOUER, "juste"); egal(await page.evaluate(() => vue), "bilan"); vrai(/Revenir à mon exercice/.test(await page.texte()), "bouton de retour à l'exercice"); await page.getByRole("button", { name: "Revoir la leçon" }).tap(); await page.waitForTimeout(200); egal(await page.evaluate(() => vue + " " + LC.palierId + " " + S.eleve.reprise.palier), "lecon B2 P5"); }
+    await page.recharger(); await page.locator("#bReprendre").tap(); await page.waitForTimeout(80); egal(await page.evaluate(() => vue === "exo" && Q.exo.enonce), avant);
+  });
+
   /* Q26 */
   p("Q26 : le dernier exercice d'un examen finit la séance : la pause mène au bilan, avec la note", async page => {
     await page.tout(); await page.evaluate(() => { lancer("P1", "examen"); X.exos = X.exos.slice(0, 2); let g = 0; while (vue === "exo" && g++ < 60) { if (Q.fini) { if (X.i === 1) { SEANCE.dureeActive = 15.2 * 60000; SEANCE.blocsVus = 2; exoSuivant(); break; } exoSuivant(); if (vue === "pause") quitterPause("suite"); continue; } ROBOT.jouer(ROBOT.bonne(true)); } });
@@ -98,6 +106,53 @@ function parcours(nav, { ouvrirPage }) {
       await page.serie(palier, "guide", "guide", [{ gen, niveau, graine: 1 }]); if (t) await page.tape(t); else await page.evaluate(() => { if (Q.etapes[Q.k].type === "choix") ROBOT.jouer(ROBOT.bonne()); const f = ROBOT.fausses(Q.etapes[Q.k]); for (const x of f) if (ROBOT.jouer(x.t) === "faux") break; });
       for (const k of ["1", "del", "2"]) { await page.locator(`#clavier button[data-k="${k}"]`).tap(); const v = await page.evaluate(() => { const c = document.querySelector("#champ") || document.querySelector("input.trou"), b = c.getBoundingClientRect(), z = $("#lignes").getBoundingClientRect(), e = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2); return b.top >= z.top - 1 && b.bottom <= $("#clavier").getBoundingClientRect().top + 1 && e === c; }); vrai(v, gen + " : la case n'est pas visible après la touche " + k); }
     }
+  });
+
+  /* R3 : le double appui, avec de vrais appuis au même endroit (page.touchscreen n'attend pas la fin du délai) */
+  const centre = (page, sel, i) => page.evaluate(([s, i]) => { const r = [...document.querySelectorAll(s)][i || 0].getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }, [sel, i]);
+  const double = async (page, sel, i, ms) => { await page.waitForTimeout(520); const c = await centre(page, sel, i); await page.touchscreen.tap(...c); await page.waitForTimeout(ms); await page.touchscreen.tap(...c); await page.waitForTimeout(60); };
+  for (const [palier, sec, mode, gen, niveau] of [["P13", "guide", "guide", "rapport", 1], ["P13", "examen", "controle", "rapport", 1], ["P13", "guide2", "guide", "cote", 1]])
+    p(`R3 : ${palier} ${sec}, ${gen}, double appui sur chaque bouton de choix : une seule réponse à chaque fois, la question suivante attend`, async page => {
+      let n = 0; for (const ms of [80, 350]) { await page.serie(palier, sec, mode, [{ gen, niveau, graine: 2 + n % 3 }, { gen, niveau, graine: 9 }]);
+        for (let k = 0; k < 10 && !(await page.evaluate(() => Q.fini)); k++) { const i = await page.evaluate(() => { const e = Q.etapes[Q.k]; return e.type === "choix" ? e.choix.indexOf(e.attendu) : -1; }); if (i < 0) { await page.evaluate(() => ROBOT.jouer(ROBOT.bonne(true))); continue; } const j = await page.evaluate(() => Q.journal.length); await double(page, "#active .choix .btn", i, ms); egal(await page.evaluate(() => Q.journal.length), j + 1, "réponses pour un double appui (" + ms + " ms)"); n++; } } vrai(n >= 4, n + " choix joués");
+    });
+  p("R3 : double appui sur OK (juste, puis faux), « Exercice suivant », « Valider » du repère, le bilan : jamais deux effets ; mais une ligne tapée aussitôt après OK est prise", async page => {
+    await page.tout(); await page.serie("P3", "guide", "guide", [{ gen: "eqs", niveau: 3, graine: 1 }, { gen: "eqs", niveau: 3, graine: 2 }]); const touches = await page.evaluate(() => Object.fromEntries([...document.querySelectorAll("#clavier button")].map(b => { const r = b.getBoundingClientRect(); return [b.dataset.k, [r.left + r.width / 2, r.top + r.height / 2]]; }))), t = async s => { for (const c of s) await page.touchscreen.tap(...touches[c]); }, ok = () => page.touchscreen.tap(...touches.ok);
+    await t("9x=27"); await ok(); await page.waitForTimeout(90); await ok(); await page.waitForTimeout(60); egal(await page.evaluate(() => Q.essais), 1, "erreurs comptées pour un double OK"); await page.waitForTimeout(480); await page.evaluate(() => { $("#champ").value = ""; });
+    await t("9x=−27"); await ok(); await t("x=−3"); egal(await page.inputValue("#champ"), "x=−3", "tapé tout de suite après OK"); await ok(); await page.waitForTimeout(60); vrai(await page.evaluate(() => Q.fini), "2e ligne perdue");
+    await double(page, "#suite", 0, 100); egal(await page.evaluate(() => X.i + " " + Q.journal.length + " «" + ($("#champ") || {}).value + "»"), "1 0 «»", "« Exercice suivant »");
+    await page.serie("P7", "guide", "guide", [{ gen: "tracer", niveau: 1, graine: 2 }]); await page.waitForTimeout(500); await page.evaluate(() => { const b = ROBOT.bonne(true), s = document.querySelector("svg[data-repere]"), r = s.getBoundingClientRect(); s.dispatchEvent(new PointerEvent("pointerdown", { clientX: r.left + (16 + (b[0] + 6) * 24) / 320 * r.width, clientY: r.top + (16 + (6 - b[1]) * 24) / 320 * r.height, bubbles: true })); }); await double(page, ".placer .btn", 0, 90); egal(await page.evaluate(() => Q.journal.length + " " + Q.k + " " + (Q.fb ? Q.fb.t : "")), "1 1 bon", "« Valider » du repère");
+    await page.serie("P3", "guide", "guide", [{ gen: "eqs", niveau: 3, graine: 1 }]); await page.evaluate(() => { while (!Q.fini) ROBOT.jouer(ROBOT.bonne(true)); }); await double(page, "#suite", 0, 120); egal(await page.evaluate(() => vue), "bilan", "« Voir le bilan »");
+  });
+  p("R3 : sur PC, la touche Entrée gardée enfoncée ne valide qu'une fois", async page => {
+    await page.serie("P3", "guide", "guide", [{ gen: "eqs", niveau: 3, graine: 1 }]); await page.locator("#champ").focus(); await page.keyboard.type("9x=27"); for (let i = 0; i < 6; i++) await page.keyboard.down("Enter"); await page.keyboard.up("Enter"); egal(await page.evaluate(() => Q.essais), 1);
+    await page.keyboard.type("1"); await page.evaluate(() => { $("#champ").value = "9x=−27"; }); await page.keyboard.press("Enter"); egal(await page.evaluate(() => Q.k), 1, "Entrée après une correction");
+  });
+
+  p("zone d'essai du parent : une leçon, une série et un examen joués sur son appareil ne changent rien à la progression, au mémo ni à la reprise de l'élève", async page => {
+    await page.evaluate(() => { FAM.role = "parent"; }); const photo = () => page.evaluate(() => JSON.stringify([S.paliers, S.fiches, S.eleve])); const a = await photo();
+    for (const [id, s] of [["P1", "lecon"], ["P1", "guide"], ["P1", "semi"], ["P1", "seul"], ["P1", "examen"]]) { await page.evaluate(([id, s]) => { aller("accueil"); lancer(id, s); }, [id, s]); await page.waitForTimeout(150); if (s === "lecon") await page.evaluate(() => aToi()); await page.evaluate(JOUER, "juste"); if (await page.evaluate(() => vue === "pause")) await page.evaluate(() => quitterPause("bilan")); egal(await page.evaluate(() => vue), "bilan", id + " " + s); }
+    egal(await photo(), a, "l'élève a bougé"); egal(await page.evaluate(() => [S.essai.paliers.P1.statut, S.essai.paliers.P1.meilleurExamen, S.essai.fiches.length].join()), "valide,100,1"); const ops = await page.evaluate(() => FILE.enAttente().filter(o => o.type === "update").flatMap(o => Object.keys(o.donnees)).filter(k => k !== "majLe" && k !== "essai").join()); egal(ops, "", "écritures hors de la zone d'essai"); vrai(await page.evaluate(() => FILE.enAttente().filter(o => /tentatives/.test(o.chemin)).every(o => o.donnees.parent === true)), "tentatives non marquées « parent »");
+  });
+
+  /* R4 */
+  p("R4 : examen refait et raté sur un palier déjà validé : le score du jour, le palier reste validé avec son meilleur score, pas de remédiation", async page => {
+    await page.tout(); await page.evaluate(() => { const o = clone(S.paliers); Object.assign(o.P1, { statut: "valide", meilleurExamen: 94, valideLe: 1, examens: 1 }); o.P2.statut = "en_cours"; ecrireApp({ paliers: o }); lancer("P1", "examen"); }); await page.evaluate(JOUER, "faux"); const t = await page.texte();
+    vrai(/Examen : 0 %/.test(t) && /reste validé, avec ton meilleur score : 94 %/.test(t) && !/validé !|suivant est ouvert|Mini-leçon, 4/.test(t), t.slice(0, 260)); egal(await page.evaluate(() => [S.paliers.P1.statut, S.paliers.P1.meilleurExamen, S.paliers.P1.remediation, S.paliers.P2.statut].join()), "valide,94,,en_cours");
+    await page.evaluate(() => { aller("accueil"); lancer("P1", "examen"); }); await page.evaluate(JOUER, "juste"); vrai(/Palier P1 validé !/.test(await page.texte()), "examen refait et réussi");
+  });
+
+  /* R5 */
+  const FINIR = () => { X.exos = X.exos.slice(0, 2); let g = 0; while (g++ < 90) { if (Q.fini) { if (X.i === 1) break; exoSuivant(); if (vue === "pause") quitterPause("suite"); continue; } const e = Q.etapes[Q.k]; ROBOT.jouer(X.i === 0 && Q.mode === "controle" ? (e.type === "choix" ? e.choix.find(c => c !== e.attendu) : "9999") : ROBOT.bonne(true)); } };
+  for (const quitter of ["Retour", "page rechargée"]) p("R5 : examen fini, quitté avant « Voir le bilan » (" + quitter + ") : « Reprendre » ou une autre section mène d'abord à la note et à la correction, une seule fois", async page => {
+    await page.tout(); await page.evaluate(() => lancer("P1", "examen")); await page.evaluate(FINIR); if (quitter === "Retour") await page.locator("#bRetour").tap(); else await page.recharger(); egal(await page.evaluate(() => vue), "accueil");
+    await page.evaluate(() => lancer("P12", "guide")); egal(await page.evaluate(() => vue), "bilan", "une autre section, avant la note"); await page.evaluate(() => { }); await page.recharger(); vrai(await page.evaluate(() => $("#bReprendre").disabled), "montré, plus rien à reprendre");
+    await page.evaluate(() => { const o = clone(S.paliers); o.P1.remediation = null; o.P1.statut = "en_cours"; ecrireApp({ paliers: { P1: { statut: "en_cours", remediation: null } } }); aller("accueil"); lancer("P1", "examen"); }); await page.evaluate(FINIR); if (quitter === "Retour") await page.locator("#bRetour").tap(); else await page.recharger();
+    await page.locator("#bReprendre").tap(); await page.waitForTimeout(80); vrai(/Examen : \d+ %|validé !/.test(await page.locator("#app h1").textContent()), await page.texte()); egal(await page.locator("#app details.copie").count(), 2, "copies"); await page.locator("#app details.copie > summary").first().tap(); await page.waitForTimeout(80); vrai(/démarche modèle/i.test(await page.locator("#app details.copie").first().innerText()), "correction");
+  });
+  p("R5 : la même chose pour une série guidée et pour les 2 questions d'une leçon, et pendant la pause de fin", async page => {
+    await page.tout(); for (const [id, sec, h] of [["P1", "guide", "Série terminée"], ["P12", "lecon", "Leçon terminée"]]) { await page.evaluate(([id, sec]) => { aller("accueil"); lancer(id, sec); }, [id, sec]); await page.waitForTimeout(200); if (sec === "lecon") await page.evaluate(() => aToi()); await page.evaluate(FINIR); await page.recharger(); await page.locator("#bReprendre").tap(); await page.waitForTimeout(80); egal(await page.locator("#app h1").textContent(), h); }
+    await page.evaluate(() => { aller("accueil"); lancer("B2", "seul"); }); await page.evaluate(FINIR); await page.evaluate(() => { SEANCE.dureeActive = 15.2 * 60000; SEANCE.blocsVus = 2; exoSuivant(); }); egal(await page.evaluate(() => vue), "pause"); await page.recharger(); await page.locator("#bReprendre").tap(); await page.waitForTimeout(80); egal(await page.locator("#app h1").textContent(), "Série terminée");
   });
 
   /* Données de la v0.8.2 : ce que l'app d'avant a écrit se rouvre, exercice par exercice */

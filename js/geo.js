@@ -237,7 +237,10 @@
     const t = sansPrefixe(e, entree);
     if (e.sorte === "racine") return jugerRacine(e, s, t, exo);
     if (/[a-zA-Zα-ωΔ]/.test(t)) return illisible("Ici, écris seulement des nombres et des opérations" + (e.prefixe ? " : le calcul de " + e.prefixe.replace(/\s*[=≈]\s*$/, "") + "." : "."));
-    return jugerCalcul(e, s, prev, premiere, t, exo);
+    const v = jugerCalcul(e, s, prev, premiere, t, exo);
+    // axe des ordonnées, « y = 0 » : même confusion d'axes que « x = 0 » sur l'autre (R9), et non une erreur de calcul
+    if (e.sorte === "axeY" && v.statut === "faux" && v.valeur != null && F(v.valeur).estNul()) return verdict(e, "faux", { ecrit: v.ecrit, ast: v.ast, valeur: v.valeur, attendu: v.attendu, fin: v.fin, code: "AXE-INV", diag: { geo: true, code: "AXE-INV", detail: { geo: true, sorte: "axeInv", axe: "y" } }, precision: "y = " + ecr(F(e.b)) + " attendu, pas y = 0" });
+    return v;
   }
   /* Recopie du nom écrit devant le champ (« AB² = », « d = », « xM = », « m = », « y = ») : il est accepté et retiré (recette du 25/11). */
   const norme = t => String(t == null ? "" : t).replace(/\s+/g, "").replace(/_/g, "").replace(/\^2/g, "²");
@@ -437,7 +440,8 @@
     const o = { ecrit: r.ecrit, eq: r.eq, ast: r.eq, attendu: r.attendu || null, fin: r.statut !== "incomplet", aSimplifier: r.aSimplifier, message: r.statut === "incomplet" ? SUITE.equation : undefined };
     if (r.statut !== "faux") return verdict(e, r.statut, o);
     const sol = T.FORMES.solution(r.eq) ? MM.saisie.lireSolution(texte) : null;
-    if (sol && sol.ok && sol.valeur.egal(F(e.b))) return verdict(e, "faux", Object.assign(o, { code: "AXE-INV", diag: { geo: true, code: "AXE-INV", detail: { geo: true, sorte: "axeInv", axe: "x" } }, precision: "x = " + ecr(F(e.b).oppose().sur(F(e.m))) + " attendu, pas x = " + ecr(sol.valeur) }));
+    // « x = 0 » aussi (R9) : c'est vrai sur l'autre axe
+    if (sol && sol.ok && (sol.valeur.egal(F(e.b)) || sol.valeur.estNul())) return verdict(e, "faux", Object.assign(o, { code: "AXE-INV", diag: { geo: true, code: "AXE-INV", detail: { geo: true, sorte: "axeInv", axe: "x" } }, precision: "x = " + ecr(F(e.b).oppose().sur(F(e.m))) + " attendu, pas x = " + ecr(sol.valeur) }));
     return verdict(e, "faux", Object.assign(o, { code: r.code || null, diag: r.diag, precision: r.attendu ? r.attendu + " attendu, pas " + r.ecrit : null }));
   }
 

@@ -47,7 +47,9 @@ async function familles() {
 
 const resultats = [];
 let erreursPage = [];
+const FILTRE = process.env.SEUL ? new RegExp(process.env.SEUL) : null;                  // SEUL="^R1|^Q9" : seulement ces vérifications, parmi celles à plusieurs appareils
 async function verif(nom, fn) {
+  if (FILTRE && !FILTRE.test(nom)) return;
   try { await fn(); resultats.push(["✓", nom]); }
   catch (e) { resultats.push(["✗", nom + " → " + (e && e.message ? e.message.split("\n")[0] : e)]); }
   if (process.env.MM_DETAIL) console.log(resultats[resultats.length - 1].join(" "));
@@ -72,9 +74,12 @@ async function appareil(navigateur, nom, opt) {
   if (MOT.MOTEUR === "chromium") await ctx.grantPermissions(["clipboard-read", "clipboard-write"], { origin: "http://127.0.0.1:" + serveur.address().port });
   const page = await ctx.newPage();
   page.on("pageerror", e => { if (!MOT.bruitReseau(e.message)) erreursPage.push(nom + " : " + e.message); });
-  page.on("console", m => { const u = (m.location() && m.location().url) || ""; if (m.type() === "error" && !/fonts\.g|ERR_FAILED|ERR_INTERNET_DISCONNECTED|net::|Firestore|WebChannel|Could not reach/.test(m.text()) && !MOT.bruitConsole(m.text(), u)) erreursPage.push(nom + " console : " + m.text() + (u ? " [" + u + "]" : "")); });
+  page.on("console", m => { const u = (m.location() && m.location().url) || ""; if (m.type() === "error" && !/fonts\.g|ERR_FAILED|ERR_INTERNET_DISCONNECTED|net::|Firestore|WebChannel|Could not reach/.test(m.text()) && !MOT.bruitConsole(m.text(), u) && !AFFLUENCE.test(u)) erreursPage.push(nom + " console : " + m.text() + (u ? " [" + u + "]" : "")); });
   return { ctx, page };
 }
+/* Deux appareils qui écrivent à la même seconde : la base refuse la 2e transaction (400 sur « :commit »), le SDK la relit et la rejoue. C'est le fonctionnement voulu ;
+   une écriture vraiment refusée finit dans FILE.rejets(), vérifié à la fin. */
+const AFFLUENCE = /\/documents:commit(\?|$)/;
 const URL_APP = (hash) => "http://127.0.0.1:" + serveur.address().port + "/" + (hash || "");
 const pastilleOK = page => page.waitForFunction(() => document.querySelector("#pastille") && /Synchronisé/.test(document.querySelector("#pastille").textContent), null, { timeout: 10000 });
 async function ouvrir(page, hash) { await page.goto(URL_APP(hash), { waitUntil: "domcontentloaded" }); await pastilleOK(page); }
@@ -180,9 +185,56 @@ async function petitsBoutons(page) {
 }
 const code = async (page, chiffres) => { for (const k of chiffres) await page.getByRole("button", { name: k, exact: true }).tap(); };
 
+async function plusieursAppareils(nav) {
+  /* ================= deux appareils de l'élève (Q9, R1, R2, R6) : une famille vierge à chaque fois ================= */
+  let nFamille = 0;
+  const deux = (nom, fn) => verif(nom, async () => {
+    const garde = CLE; CLE = "Q" + (++nFamille) + "a1B2c3D4".repeat(4).slice(2); const tel = await appareil(nav, "téléphone " + nFamille), ord = await appareil(nav, "PC " + nFamille), pt = tel.page, pk = ord.page;
+    try {
+      await ouvrir(pt, "#eleve=" + CLE); await ouvrir(pk, "#eleve=" + CLE);
+      await pt.evaluate(() => { const o = clone(prog()); o.P0.statut = "valide"; Object.assign(o.P1, { statut: "en_cours", fait: { lecon: true, guide: true, semi: true, seul: true } }); ecrirePaliers(o); });
+      await attendre(() => pk.evaluate(() => prog().P1.statut === "en_cours"), 8000, "départ sur le PC"); await attendre(() => pt.evaluate(() => FILE.taille() === 0), 8000, "départ parti");
+      const retour = async () => { await tel.ctx.setOffline(false); await attendre(() => pt.evaluate(() => { vidage(); return FILE.taille() === 0; }), 20000, "file du téléphone vidée"); await pause(700); };
+      const partout = async (lu, dit) => { for (const [n, p] of [["téléphone", pt], ["PC", pk]]) await attendre(async () => lu(await p.evaluate(() => clone(S))) === dit, 8000, n + " : " + lu(await p.evaluate(() => clone(S))) + " au lieu de " + dit); egal(lu(await lireBase("suivi/app")), dit, "base"); };
+      await fn({ tel, ord, pt, pk, retour, partout, vide: p => attendre(() => p.evaluate(() => FILE.taille() === 0), 8000, "écritures parties") });
+    } finally { CLE = garde; await tel.ctx.close(); await ord.ctx.close(); }
+  });
+  const EXAMEN = ([pts, code]) => ecrirePaliers(PA.apresExamenPalier(prog(), "P1", pts, 10, pts < 8 ? [{ juste: false, code }] : [], 9));
+  await deux("Q9 : téléphone hors ligne (une leçon finie, puis un examen raté), PC qui valide le même palier : au retour du réseau, rien ne recule, des deux côtés et dans la base", async ({ tel, pt, pk, retour, partout }) => {
+    await tel.ctx.setOffline(true); await pt.evaluate(() => marquerFait("P12", "lecon", null)); await pt.evaluate(EXAMEN, [2, "SIG-REL"]); await pk.evaluate(EXAMEN, [9]);
+    await attendre(async () => ((await lireBase("suivi/app")).paliers.P1 || {}).statut === "valide", 8000, "P1 validé par le PC"); await retour();
+    await partout(o => [o.paliers.P1.statut, o.paliers.P1.meilleurExamen, JSON.stringify(o.paliers.P1.remediation || null), o.paliers.P2.statut, !!o.paliers.P12.fait.lecon].join(" "), "valide 90 null en_cours true");
+  });
+  await deux("R1 : le téléphone rapporte une file écrite par la v0.8.2 (tous les paliers), le PC a réussi l'examen et avancé : examen, date et palier suivant gardés", async ({ tel, pt, pk, retour, partout, vide }) => {
+    await tel.ctx.setOffline(true);
+    await pt.evaluate(() => { const o = clone(S.paliers); o.P12.fait.lecon = true; FILE.ajouter({ id: O.uid("u"), cle: null, type: "update", chemin: RACINE, donnees: { majLe: Date.now(), paliers: o, eleve: { palierActuel: P.palierActuel(o) } } }); FILE.ajouter({ id: O.uid("u"), cle: null, type: "update", chemin: RACINE, donnees: { majLe: Date.now(), fiches: ["F-LECO-N12-A"] } }); });      // mot pour mot ce que la v0.8.2 rangeait
+    await pk.evaluate(EXAMEN, [10]); await pk.evaluate(() => { marquerFait("P2", "lecon", "F-P2"); marquerFait("P2", "guide", null); }); await vide(pk); await retour();
+    await partout(o => [o.paliers.P1.statut, o.paliers.P1.meilleurExamen, o.paliers.P1.valideLe, o.paliers.P2.statut, Object.keys(o.paliers.P2.fait).filter(k => o.paliers.P2.fait[k]).sort().join("+"), !!o.paliers.P12.fait.lecon, o.eleve.palierActuel, o.fiches.slice().sort().join("+")].join(" "), "valide 100 9 en_cours guide+lecon true P2 F-LECO-N12-A+F-P2");
+  });
+  await deux("R2, R6 : téléphone hors ligne (une leçon, un exercice B2 commencé), PC en plein examen : au retour, toutes les fiches, et « Reprendre » mène à l'examen", async ({ tel, pt, pk, retour, partout, vide }) => {
+    await tel.ctx.setOffline(true); await pt.evaluate(() => { marquerFait("P12", "lecon", "F12"); lancer("B2", "guide"); retour(); }); await pause(30);
+    await pk.evaluate(() => { marquerFait("P13", "lecon", "F13"); marquerFait("B2", "lecon", "FB2"); lancer("P1", "examen"); retour(); }); await vide(pk); await retour();
+    await partout(o => [o.fiches.slice().sort().join("+"), o.eleve.reprise.palier, o.eleve.reprise.section].join(" "), "F12+F13+FB2 P1 examen");
+  });
+  await deux("les deux appareils en ligne écrivent en même temps (leçons, fiches, réglages) : rien ne se perd", async ({ pt, pk, partout, vide }) => {
+    await Promise.all([pt.evaluate(() => { marquerFait("P12", "lecon", "A1"); marquerFait("P12", "guide", "A2"); marquerFait("B1", "lecon", "A3"); }), pk.evaluate(() => { marquerFait("P13", "lecon", "B1"); marquerFait("P12", "semi", "B2"); marquerFait("B2", "lecon", "B3"); ecrireApp({ eleve: { nom: "Noa" } }); })]); await vide(pt); await vide(pk);
+    await partout(o => [o.fiches.slice().sort().join("+"), ["P12.lecon", "P12.guide", "P12.semi", "P13.lecon", "B1.lecon", "B2.lecon"].every(k => o.paliers[k.split(".")[0]].fait[k.split(".")[1]]), o.eleve.nom].join(" "), "A1+A2+A3+B1+B2+B3 true Noa");
+  });
+  await verif("deux appareils ouvrent la même famille toute neuve, l'un perd le réseau avant de la voir créée : son retour ne remet pas la progression à zéro", async () => {
+    const garde = CLE; CLE = "Z" + "a1B2c3D4".repeat(4).slice(1); const un = await appareil(nav, "1er"), pu = un.page; let der = null;
+    try {
+      await ouvrir(pu, "#eleve=" + CLE); await pu.evaluate(() => { docExiste = false; });      // il croit encore que le document n'existe pas
+      der = await appareil(nav, "2e"); const pd = der.page; await ouvrir(pd, "#eleve=" + CLE); await pd.evaluate(() => marquerFait("P12", "lecon", "F12")); await attendre(async () => ((await lireBase("suivi/app")).paliers.P12.fait || {}).lecon, 8000, "leçon du 2e");
+      await pu.evaluate(() => { docExiste = false; S.paliers.P12.fait = {}; S.fiches = []; ecrireApp({ eleve: { nom: "Alex" } }); }); await attendre(async () => (await lireBase("suivi/app")).eleve.nom === "Alex", 8000, "écriture du 1er");
+      const d = await lireBase("suivi/app"); egal([!!d.paliers.P12.fait.lecon, d.fiches.join()].join(), "true,F12");
+    } finally { CLE = garde; await un.ctx.close(); if (der) await der.ctx.close(); }
+  });
+}
+
 (async () => {
   await new Promise(r => serveur.listen(0, "127.0.0.1", r));
   const nav = await MOT.lancer(); console.log("Moteur : " + MOT.NOM);
+  if (FILTRE) { await plusieursAppareils(nav); await nav.close(); serveur.close(); for (const r of resultats) console.log(r[0] + " " + r[1]); process.exit(resultats.some(r => r[0] === "✗") ? 1 : 0); }
 
   /* ================= v0.6.1 : écran blanc sur iPhone (26/11) ================= */
   await verif("polices Google sans réponse : la page s'affiche quand même, barre du haut comprise, en moins de 5 s", async () => {
@@ -745,7 +797,7 @@ const code = async (page, chiffres) => { for (const k of chiffres) await page.ge
   const toucher = async (page, x, y) => {
     const b = await page.locator("svg[data-repere]").boundingBox();
     const f = v => (16 + (v + 6) * 24) / 320;
-    await page.touchscreen.tap(b.x + f(x) * b.width, b.y + (1 - f(y)) * b.height);
+    await MOT.libre(page); await page.touchscreen.tap(b.x + f(x) * b.width, b.y + (1 - f(y)) * b.height);
     await pause(60);
   };
   await verif("D85 : chez l'élève, la leçon P8 s'ouvre alors que P8 est fermé ; une 2e leçon nouvelle dans la même séance attend (règle gardée)", async () => {
@@ -1172,24 +1224,7 @@ const code = async (page, chiffres) => { for (const k of chiffres) await page.ge
     vrai(/Validé/.test(ligneP12) && /100 %/.test(ligneP12), ligneP12);
     await pp.evaluate(() => aller("accueil"));
   });
-  /* ================= deux appareils de l'élève (Q9) ================= */
-  await verif("Q9 : téléphone hors ligne (une leçon finie, puis un examen raté), PC qui valide le même palier : au retour du réseau, rien ne recule, des deux côtés et dans la base", async () => {
-    const garde = CLE; CLE = "Q" + "a1B2c3D4".repeat(4).slice(1);      // une autre famille, vierge : ici tous les paliers sont déjà validés
-    const tel = await appareil(nav, "téléphone (Q9)"), ord = await appareil(nav, "PC (Q9)"), pt = tel.page, pk = ord.page; try {
-      await ouvrir(pt, "#eleve=" + CLE); await ouvrir(pk, "#eleve=" + CLE);
-      await pt.evaluate(() => { const o = clone(prog()); o.P0.statut = "valide"; Object.assign(o.P1, { statut: "en_cours", fait: { lecon: true, guide: true, semi: true, seul: true } }); ecrirePaliers(o); });
-      await attendre(() => pk.evaluate(() => prog().P1.statut === "en_cours"), 8000, "départ sur le PC");
-      await tel.ctx.setOffline(true);
-      await pt.evaluate(() => { marquerFait("P12", "lecon", null); ecrirePaliers(PA.apresExamenPalier(prog(), "P1", 2, 10, [{ juste: false, code: "SIG-REL" }], 4)); });      // le téléphone, sans réseau
-      await pk.evaluate(() => ecrirePaliers(PA.apresExamenPalier(prog(), "P1", 9, 10, [], 9)));                                                                             // le PC, en ligne
-      await attendre(async () => ((await lireBase("suivi/app")).paliers.P1 || {}).statut === "valide", 8000, "P1 validé par le PC");
-      await tel.ctx.setOffline(false); await pt.evaluate(() => vidage()); await attendre(() => pt.evaluate(() => { vidage(); return FILE.taille() === 0; }), 20000, "file du téléphone vidée");
-      const lu = o => [o.P1.statut, o.P1.meilleurExamen, JSON.stringify(o.P1.remediation || null), o.P2.statut, !!o.P12.fait.lecon].join(" "), dit = "valide 90 null en_cours true";
-      for (const [n, p] of [["téléphone", pt], ["PC", pk]]) { await attendre(() => p.evaluate(() => prog().P1.statut === "valide" && !!prog().P12.fait.lecon), 8000, n); egal(lu(await p.evaluate(() => clone(prog()))), dit, n); }
-      egal(lu((await lireBase("suivi/app")).paliers), dit, "base");
-    } finally { CLE = garde; await ord.ctx.close(); }
-    await tel.ctx.close();
-  });
+  await plusieursAppareils(nav);
 
   /* ================= clé oubliée, lien abîmé, refus de la base ================= */
   await verif("clé oubliée sur le téléphone de l'élève : écran d'appairage, puis lien rouvert → rien de perdu", async () => {
@@ -1207,7 +1242,7 @@ const code = async (page, chiffres) => { for (const k of chiffres) await page.ge
     await autre.ctx.close();
   });
   await verif("refus de la base : l'écriture reste sur l'appareil, pastille « Accès refusé », puis elle part quand l'accès revient", async () => {
-    await pe.evaluate(() => { window.__docVrai = DB.doc; DB.doc = c => Object.assign({}, window.__docVrai(c), { set: () => Promise.reject({ code: "permission_denied" }), update: () => Promise.reject({ code: "permission_denied" }) }); });
+    await pe.evaluate(() => { window.__docVrai = DB.doc; DB.doc = c => Object.assign({}, window.__docVrai(c), { set: () => Promise.reject({ code: "permission_denied" }), update: () => Promise.reject({ code: "permission_denied" }), transformer: () => Promise.reject({ code: "permission_denied" }) }); });
     await pe.evaluate(() => ecrireApp({ controle: { date: "2030-01-01" } }));
     await attendre(async () => /Accès refusé/.test(await pe.textContent("#pastille")), 5000, "pastille Accès refusé");
     await pe.evaluate(async () => { for (let i = 0; i < 4; i++) await vidage(); });        // plusieurs relances pendant le refus (la file en fait une toutes les 30 s)
@@ -1226,6 +1261,7 @@ const code = async (page, chiffres) => { for (const k of chiffres) await page.ge
   });
   await pe.screenshot({ path: SHOTS + "/6-sombre.png" });
 
+  await verif("aucune écriture refusée ni restée en attente sur les trois appareils", async () => { for (const [n, p] of [["parent", pp], ["élève", pe], ["PC", pc.page]]) { await attendre(() => p.evaluate(() => { vidage(); return FILE.taille() === 0; }), 15000, n + " : file vide"); egal(await p.evaluate(() => FILE.rejets().length), 0, n); } });
   await verif("aucune erreur JavaScript sur les appareils", async () => { egal(erreursPage.join(" | "), ""); });
 
   await nav.close(); serveur.close();

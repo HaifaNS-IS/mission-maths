@@ -162,6 +162,8 @@ button.pill{min-height:44px}
 .modele .pas small{color:var(--muted);font-size:.85rem}
 @keyframes pop{0%{transform:scale(.96);opacity:.4}100%{transform:scale(1);opacity:1}}
 .pop{animation:pop .2s ease-out}
+/* exercice fini : le bouton reste en bas de l'écran pendant qu'il relit sa copie (R11) */
+.actions.suite{position:sticky;bottom:0;z-index:2;background:linear-gradient(transparent,var(--bg) 8px);padding:10px 0 8px;margin:-4px 0 0}
 @media (prefers-reduced-motion:reduce){.pop{animation:none}}
 
 /* échelle d'aide : terme entouré (marche 2), ligne à trous (marche 3), ligne à recopier (marche 4) */
@@ -209,6 +211,7 @@ mark.pointe{background:transparent;color:inherit;border:2.5px solid var(--trap);
 .enonce.compact .figure .repere{max-height:clamp(150px,calc(100vh - 500px),300px);max-height:clamp(150px,calc(100dvh - 500px),300px);width:auto;max-width:100%}
 .enonce.compact .repere .grad text{font-size:16px}.enonce.compact .repere .grad text.nomaxe{font-size:18px}.enonce.compact .repere .pt text{font-size:20px}.enonce.compact .repere .pt circle{r:7px}
 /* le repère à toucher garde le bouton Valider à l'écran (ajusterFigure règle --rep) */
+.enonce.serre:not(.compact):has(+ #lignes .placer) .cons{display:none}.enonce.serre:not(.compact):has(+ #lignes .placer) .in{padding:8px 16px}
 .placer .repere{width:var(--rep,100%);height:var(--rep,auto)}
 .placer{display:flex;flex-direction:column;align-items:center;gap:8px}
 .tri{display:block;width:100%;max-width:320px;margin:4px auto}
@@ -457,6 +460,10 @@ function completer(s) {
 const enEssai = () => estParent();
 const repriseCourante = () => enEssai() ? S.essai.reprise : S.eleve.reprise;
 const majReprise = r => ecrireApp(enEssai() ? { essai: { reprise: r } } : { eleve: { reprise: r } }, "reprise");
+/* Le bilan est vu : plus rien à reprendre. Seulement si le point de reprise est bien celui de cette série : un autre appareil a pu en commencer une autre. */
+function fermerReprise() { const r = repriseCourante(), f = P.signeReprise(X); if (r && !X.garder && P.signeReprise(r) === f) ecrireApp(enEssai() ? { essai: { reprise: null } } : { eleve: { reprise: null } }, "reprise", { ferme: f }); }
+/* La note et la correction d'un examen se montrent toujours une fois (R5) : tant qu'il ne les a pas vues, elles passent avant une autre section. */
+function bilanNonVu() { const r = repriseCourante(); if (!(r && r.bilan && r.section === "examen")) return false; toast("D'abord la correction de ton examen."); reprendre(); return true; }
 const prog = () => enEssai() ? S.essai.paliers : S.paliers;
 const fichesVues = () => enEssai() ? S.essai.fiches : S.fiches;
 /* Seuls les champs qui changent partent (Q9) : écrire tous les paliers depuis une copie ancienne effaçait l'examen réussi sur l'autre appareil. */
@@ -466,13 +473,6 @@ function ecrirePaliers(o) {
   const d = {}; if (Object.keys(chg).length) d.paliers = chg;
   if (actuel !== S.eleve.palierActuel) d.eleve = { palierActuel: actuel };
   if (d.paliers || d.eleve) ecrireApp(d);
-}
-/* Une écriture de paliers, relue à la lumière de la base : elle avance, elle ne recule jamais (un examen raté hors ligne n'efface pas celui réussi sur le PC). */
-function sansRecul(donnees, distant) {
-  const o = Object.assign({}, donnees);
-  if (o.paliers) o.paliers = P.sansRecul(distant && distant.paliers, o.paliers);
-  if (o.essai && o.essai.paliers) o.essai = Object.assign({}, o.essai, { paliers: P.sansRecul(distant && distant.essai && distant.essai.paliers, o.essai.paliers) });
-  return o;
 }
 function marquerFait(id, section, fiche) {
   const o = clone(prog()); o[id] = PA.completerPalier(o[id], id);
@@ -489,11 +489,11 @@ async function envoyerOp(op) {
   if (!DB || !docConfirme) throw { code: "unavailable" };                     // on n'écrit qu'une fois la base vue
   if (navigator.onLine === false) throw { code: "unavailable" };              // hors ligne : la file garde tout, rien ne s'empile ailleurs
   try {
-    if (op.chemin === RACINE && !docExiste) { await avecDelai(REF.set(clone(S)), 15000); docExiste = true; return; }
     const ref = DB.doc(op.chemin);
-    let donnees = op.donnees;
-    if (op.type === "update" && op.chemin === RACINE && (donnees.paliers || (donnees.essai && donnees.essai.paliers))) { const lu = await avecDelai(ref.get(), 15000); if (lu.exists) donnees = sansRecul(donnees, lu.data()); }
-    await avecDelai(op.type === "set" ? ref.set(donnees) : ref.update(donnees), 15000);
+    // le document commun : chaque écriture est comparée à ce qu'il contient maintenant (P.accorder). S'il n'existe pas, il est créé en entier ; un autre appareil a pu le créer juste avant.
+    if (op.chemin === RACINE) { await avecDelai(ref.transformer(op.id, d => { if (!d) return { set: clone(S) }; let a; try { a = P.accorder(d, op); } catch (e) { throw { code: "invalid_argument" }; } return a && { update: a }; }), 15000);      // une écriture illisible est mise de côté : elle ne bloque pas les suivantes
+      docExiste = true; }
+    else await avecDelai(op.type === "set" ? ref.set(op.donnees) : ref.update(op.donnees), 15000);
     majRefus(false);
   } catch (e) {
     const code = e && e.code;
@@ -507,15 +507,18 @@ async function envoyerOp(op) {
 function majRefus(v) { if (refuse === v) return; refuse = v; if (vue === "accueil" || vue === "parent") render(); else majPastille(); }
 function vidage() { if (!FILE) return Promise.resolve(); return FILE.vider().then(() => { majPastille(); }); }
 /* Écrit dans le document commun : appliqué tout de suite ici, envoyé dès que possible. */
-function ecrireApp(donnees, cle) {
+function ecrireApp(donnees, cle, plus) {
+  const avant = P.avantReglages(S, donnees);
   O.fusionner(S, donnees); S.majLe = Date.now(); LS.ecrire(LF("etat"), S);
-  FILE.ajouter({ id: O.uid("u"), cle: cle || null, type: "update", chemin: RACINE, donnees: Object.assign({ majLe: S.majLe }, donnees) });
+  // partiel : seulement ce qui change (la v0.8.2 envoyait tous les paliers) ; avant : les réglages tels que cet appareil les voyait
+  FILE.ajouter(Object.assign({ id: O.uid("u"), cle: cle || null, type: "update", chemin: RACINE, partiel: true, donnees: Object.assign({ majLe: S.majLe }, donnees) }, avant ? { avant } : {}, plus || {}));
   vidage();
 }
+/* Nos écritures pas encore parties restent vraies, sans effacer ce que les autres appareils ont fait. */
+function avecAttente(etat) { for (const op of FILE.enAttente()) if (op.chemin === RACINE && op.type === "update") { try { O.fusionner(etat, P.accorder(etat, op) || {}); } catch (e) { /* illisible : l'envoi la mettra de côté */ } } return etat; }
 function appliquerDistant(distant) {
   const neuf = clone(distant);
-  for (const op of FILE.enAttente()) if (op.chemin === RACINE && op.type === "update") O.fusionner(neuf, sansRecul(op.donnees, neuf));   // nos écritures pas encore parties restent vraies
-  S = completer(neuf); LS.ecrire(LF("etat"), S);
+  S = completer(avecAttente(neuf)); LS.ecrire(LF("etat"), S);
   if (vue === "accueil" || vue === "parent") render();      // jamais de re-dessin pendant un exercice
   else majBarre();
 }
@@ -549,7 +552,7 @@ function ecouter() {
   });
 }
 function creerDocument() {
-  avecDelai(REF.set(clone(S)), 15000).then(() => { docExiste = true; majRefus(false); vidage(); majPastille(); },
+  avecDelai(REF.transformer("creation", d => d ? null : { set: clone(S) }), 15000).then(() => { docExiste = true; majRefus(false); vidage(); majPastille(); },
     e => { if (e && e.code === "permission_denied") majRefus(true); else majPastille(); });
 }
 function pastille() {
@@ -564,7 +567,8 @@ function majPastille() { const el = $("#pastille"); if (el) el.outerHTML = pasti
 /* ---------- séance de travail : durée active, trous de plus de 2 minutes exclus ---------- */
 let seanceEnvoyee = 0;
 function activite() {
-  const t = Date.now();
+  const t = Date.now(), lue = LS.lire(LF("seance"));
+  if (SEANCE && lue && lue.fin > SEANCE.fin) SEANCE = lue;                      // un autre onglet du même appareil a continué la séance : c'est elle qui compte
   if (R.nouvelleSeanceRequise(SEANCE, t)) {
     if (SEANCE && SEANCE.fin > seanceEnvoyee) envoyerSeance();
     SEANCE = { id: O.uid("s"), debut: t, fin: t, dureeActive: 0, palier: X ? X.palier : (S ? P.palierActuel(prog()) : "P0"), nbQuestions: 0, parent: estParent(),
@@ -630,6 +634,7 @@ function sectionSuivante() {
 const jourLocal = () => { const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
 const ouvertDoffice = id => PA.ouvertDoffice(id, jourLocal());
 function lancer(palier, section) {
+  if (bilanNonVu()) return;
   if (/^G\d$/.test(palier)) return section === "methode" ? ouvrirMethode(palier) : lancerSerie(palier, section, PA.CONTENU[palier][section]);   // révision : ouverte d'office
   const p = PA.completerPalier(prog()[palier], palier);
   if (section === "diagnostic") {
@@ -651,6 +656,8 @@ function reprendre() {
   if (!r) { toast("Rien à reprendre pour l'instant."); return; }
   if ((PA.estLecon(r.section) || r.section === "remedLecon") && !(r.exos && r.exos.length)) return PA.estLecon(r.section) ? ouvrirLecon(r.palier, r.lecon) : ouvrirRemediation(r.palier);
   X = { palier: r.palier, section: r.section, mode: r.mode || MODE_SECTION[r.section], exos: clone(r.exos), i: r.i, resultats: clone(r.resultats || []), lecon: r.lecon || null, fiche: r.fiche || null };
+  if (X.section === "examen" && !r.bilan) X.resultats = X.resultats.map((x, i) => { try { const sp = X.exos[i]; return CO.renoter(GEN.creer(sp.gen, sp.niveau, sp.graine), x); } catch (e) { return x; } });
+  if (r.bilan) { X.issue = r.bilan; X.i = X.exos.length - 1; activite(); return continuer(); }
   ouvrirExo(r);
 }
 
@@ -726,7 +733,7 @@ function renderAccueil() {
   const bases = () => `<details class="panel" data-k="bases"${ouverts.has("bases") ? " open" : ""}><summary><h2><span class="pid">Bases</span>Les bases sautées</h2><span class="tag actuel">Ouvert</span></summary>
       <p class="sub">Toujours ouvertes : elles ne bloquent rien. Ce qui sert partout : Δ, la distance, Pythagore, la pente, x = 1/4.</p>
       ${P.BASES.map(q => PA.BASES_LIVREES.includes(q.id) ? palierLivre(q.id) : bientot(q)).join("")}</details>`;
-  const textes = LS.lire("mm.fiches") || {}, fiches = fichesVues().map(id => textes[id]).filter(Boolean);
+  const textes = LS.lire("mm.fiches") || {}, fiches = fichesVues().map(id => texteFiche(id, textes)).filter(Boolean);
   $("#app").innerHTML = `<div class="wrap">
     <div class="top"><h1>Salut${S.eleve.nom ? " " + esc(S.eleve.nom) : ""}</h1>${pastille()}</div>
     ${enEssai() ? '<p class="note">Appareil parent : tes essais ne changent pas la progression de l\'élève. P0 à P7, P12 et P13 sont ouverts pour tester.</p>' : ""}
@@ -832,6 +839,8 @@ async function chargerLecon(id) {
   LECONS_TITRES[id] = pack.lecon.titre; LS.ecrire("mm.titres", LECONS_TITRES);
   return (LECONS[id] = pack);
 }
+/* Le texte d'une fiche du mémo. Celle d'une mini-leçon (« F-SIG-REL ») n'est rangée que sur l'appareil où il l'a ouverte : ailleurs, le réflexe du catalogue. */
+function texteFiche(id, textes) { const c = /^F-(.+)$/.exec(id); return (textes || LS.lire("mm.fiches") || {})[id] || (c && D.CATALOGUE[c[1]] ? D.CATALOGUE[c[1]].reflexe : ""); }
 function memoriserFiche(f) { if (!f || !f.id) return; const fiches = LS.lire("mm.fiches") || {}; fiches[f.id] = f.texte; LS.ecrire("mm.fiches", fiches); }
 /* Une seule notion nouvelle par séance (cadre d'attention). Revoir une leçon déjà faite reste toujours possible. */
 /* P13 a trois leçons : chacune est une notion (D112). */
@@ -1044,9 +1053,11 @@ function fbHTML() {
   // ce qui est juste et l'endroit de l'erreur, d'un seul tenant : le message tient mieux au-dessus du clavier.
   // 3e erreur (f.indice) : il a déjà lu l'explication deux fois, l'indice vient en premier
   return `<div class="fb faux pop"><h3>${esc(x.titre)}</h3>
-    <p>${f.indice ? "" : esc(x.bon) + " "}${esc(x.ou)}</p>${f.indice ? `<p class="regle">Indice : ${esc(f.indice)}</p>` : ""}${x.regle ? `<p${f.indice ? "" : ' class="regle"'}>${f.variante === 2 && !f.indice ? '<span class="note">Autre façon de voir.</span> ' : ""}${esc(x.regle)}</p>` : ""}${x.suite ? `<p>${esc(x.suite)}</p>` : ""}${lienBaseHTML(x.code)}
+    <p>${esc(f.indice ? O.sansMais(x.ou) : bonPuisOu(x))}</p>${f.indice ? `<p class="regle">Indice : ${esc(f.indice)}</p>` : ""}${x.regle ? `<p${f.indice ? "" : ' class="regle"'}>${f.variante === 2 && !f.indice ? '<span class="note">Autre façon de voir.</span> ' : ""}${esc(x.regle)}</p>` : ""}${x.suite ? `<p>${esc(x.suite)}</p>` : ""}${lienBaseHTML(x.code)}
     <p class="note puis">${suiteFaux()}</p></div>`;
 }
+/* Ce qui est juste, puis l'endroit de l'erreur : « Mais… » a toujours une phrase devant lui (R8). */
+const bonPuisOu = x => x.bon ? x.bon + " " + x.ou : O.sansMais(x.ou);
 function corrigeHTML(exo, ouvert) {
   return `<details class="panel"${ouvert ? " open" : ""}><summary><h2>Démarche modèle à recopier sur ton cahier</h2></summary>
     <div class="modele">${exo.corrige.map(p => `<div class="pas"><div class="mscroll">${maths(p.ligne)}</div><small>${esc(p.pourquoi)}</small></div>`).join("")}</div>
@@ -1118,13 +1129,13 @@ function renderExo() {
   } else if (Q.mode === "seul") corps += verdictHTML();
   const montrerCorrige = Q.fini && (Q.mode === "seul" || direct);
   const fin = Q.fini ? `<div class="fb ${Q.bilan.cls} pop"><h3>${esc(Q.bilan.titre)}</h3>${Q.bilan.texte ? `<p>${esc(Q.bilan.texte)}</p>` : ""}
-      <div class="actions"><button class="btn" id="suite" onclick="exoSuivant()">${X.i + 1 < n ? (X.section === "diagnostic" ? "Question suivante" : "Exercice suivant") : "Voir le bilan"}</button></div></div>
+      </div><div class="actions suite"><button class="btn" id="suite" onclick="exoSuivant()">${X.i + 1 < n ? (X.section === "diagnostic" ? "Question suivante" : "Exercice suivant") : "Voir le bilan"}</button></div>
       ${montrerCorrige ? corrigeHTML(exo, true) : Q.fini && Q.mode !== "controle" && Q.mode !== "diag" ? corrigeHTML(exo, false) : ""}` : "";
   const titre = sp.jumeau ? "Exercice jumeau, sans aide" : PA.estLecon(X.section) ? "À toi" : PA.NOMS[X.section] || "À toi";
   // le numéro est à part : il ne disparaît jamais derrière « … » (Q33)
   $("#focus").innerHTML = `
     <div class="xtete"><span class="titre">${esc(titre)}</span><span class="numero">${X.i + 1} sur ${n}</span>${barreBloc()}<div class="dots${n > 6 ? " beaucoup" : ""}" aria-hidden="true">${dots}</div></div>
-    <div class="enonce${cv && !Q.fini ? " compact" : ""}${exo.figure ? " acote" : ""}"><div class="in"><div class="cons">${esc(exo.consigne)}</div><div class="mscroll">${exo.figure && exo.figure.tri ? exo.enonce.split(" ; ").map(maths).join('<i class="sep"> ; </i>') : maths(exo.enonce)}</div>${exo.figure ? `<div class="figure">${dessin(exo.figure, "Repère avec le point " + (exo.nom || ""))}</div>` : ""}${exo.formules && Q.mode !== "diag" && !(exo.formulesAide && (Q.mode === "controle" || Q.mode === "seul")) ? `<div class="formules">${(typeof exo.formules === "string" ? exo.formules : "Δ = b² − 4ac · x = (−b ± √Δ) ÷ 2a").split(" · ").map(f => "<span>" + esc(f) + "</span>").join('<i class="sep"> · </i>')}</div>` : ""}</div></div>
+    <div class="enonce${(cv && !Q.fini) || (Q.fini && exo.figure && innerHeight <= 700) ? " compact" : ""}${exo.figure ? " acote" : ""}"><div class="in"><div class="cons">${esc(exo.consigne)}</div><div class="mscroll">${exo.figure && exo.figure.tri ? exo.enonce.split(" ; ").map(maths).join('<i class="sep"> ; </i>') : maths(exo.enonce)}</div>${exo.figure ? `<div class="figure">${dessin(exo.figure, "Repère avec le point " + (exo.nom || ""))}</div>` : ""}${exo.formules && Q.mode !== "diag" && !(exo.formulesAide && (Q.mode === "controle" || Q.mode === "seul")) ? `<div class="formules">${(typeof exo.formules === "string" ? exo.formules : "Δ = b² − 4ac · x = (−b ± √Δ) ÷ 2a").split(" · ").map(f => "<span>" + esc(f) + "</span>").join('<i class="sep"> · </i>')}</div>` : ""}</div></div>
     <div id="lignes"><div class="in">${corps}${fin}</div></div>
     ${cv && !Q.fini ? clavierHTML() : ""}`;
   brancherClavier(); brancherRepere();
@@ -1149,10 +1160,15 @@ function renderExo() {
    Trop long pour l'écran, il défile sous la case, qui reste en place (.fixe) : il ne tape jamais à l'aveugle (Q2, Q3, Q20). */
 function cadrer() {
   const z = $("#lignes"); if (!z) return;
-  if (Q.fini) { z.scrollTop = 0; const s = $("#suite"); if (s) s.scrollIntoView({ block: "nearest" }); return; }
+  // fini : la première ligne marquée en haut (R11), ou la phrase du bilan ; le bouton reste collé en bas
+  if (Q.fini) {
+    z.scrollTop = 0; const s = $("#suite"); if (!s) return;
+    const haut = z.getBoundingClientRect().top, bilan = s.parentElement.previousElementSibling, ko = z.querySelector(".ligne.ko"), nom = ko && ko.previousElementSibling && ko.previousElementSibling.matches(".etq") ? ko.previousElementSibling : ko;
+    const fin = bilan.getBoundingClientRect().bottom - haut + s.parentElement.offsetHeight + 2 - z.clientHeight; z.scrollTop = Math.max(0, ko ? Math.min(fin, nom.getBoundingClientRect().top - haut - 8) : fin); return;
+  }
   const a = $("#active"); if (!a) return;
   const colle = a.querySelector(".colle"), fb = $("#fb"), msg = fb && Q.fb && Q.fb.t !== "bon" ? fb.firstElementChild : null, place = !!a.querySelector(".placer");
-  colle.classList.remove("fixe"); document.querySelector(".enonce").classList.toggle("serre", !!msg && !place);
+  colle.classList.remove("fixe"); document.querySelector(".enonce").classList.toggle("serre", !!msg);
   const cible = ajusterFigure(z, a, msg);
   z.scrollTop = 0;                                                            // les hauteurs se mesurent depuis le haut de la zone
   const haut = z.getBoundingClientRect().top, H = z.clientHeight, y = e => e.getBoundingClientRect().top - haut, bas = e => e.getBoundingClientRect().bottom - haut;
@@ -1160,7 +1176,7 @@ function cadrer() {
   let h;
   if (avant && fin - y(avant) + 10 <= H) h = y(avant) - 8;
   else if (fin - y(a) + 4 <= H || !msg) h = y(a) - Math.max(0, Math.min(8, Math.floor(H - (bas(msg || cible) - y(a)) - 2)));
-  else if (place) h = Math.max(y(colle) - 4, Math.min(fin + 6 - H, y(colle) + 60));        // repère à toucher : tout le message, le bouton Valider et le plus possible du repère
+  else if (place) h = y(msg) + assez(msg) - y(a) <= H ? y(a) - 2 : y(colle) - 4;            // repère à toucher : il reste entier, le point à placer peut être tout en haut (R7) ; la fin du message se fait défiler
   else {                                                                      // la question reste au-dessus des boutons ou de la case si l'essentiel du message tient quand même ; sinon la case d'abord
     h = y(msg) + assez(msg) - y(a) <= H ? y(a) - 2 : y(colle); colle.classList.toggle("fixe", colle.offsetHeight <= H * .6);
   }
@@ -1436,7 +1452,7 @@ function verdictHTML() {
 }
 function explicationHTML(l) {
   const x = A.expliquer(Q.type, l.diag, 1);
-  return `<div class="fb faux"><h3>${esc(x.titre)}</h3><p>${esc(x.bon)}</p><p>${esc(x.ou)}</p><p class="regle">${esc(x.regle)}</p>${x.suite ? `<p>${esc(x.suite)}</p>` : ""}${lienBaseHTML(x.code || l.code)}
+  return `<div class="fb faux"><h3>${esc(x.titre)}</h3><p>${esc(bonPuisOu(x))}</p><p class="regle">${esc(x.regle)}</p>${x.suite ? `<p>${esc(x.suite)}</p>` : ""}${lienBaseHTML(x.code || l.code)}
     <div class="modele"><span class="etq">La ligne attendue</span><div class="mscroll">${maths(l.attendu)}</div></div></div>`;
 }
 
@@ -1485,8 +1501,9 @@ function finExo() {
   Q.fini = true; Q.bilan = bilan; Q.tentative = tent;
   // le point de reprise passe à l'exercice suivant
   const reste = X.i + 1 < X.exos.length;
-  if (!X.garder) majReprise(reste ? repriseVide({ palier: X.palier, section: X.section, mode: X.mode, lecon: X.lecon, fiche: X.fiche, i: X.i + 1, exos: clone(X.exos), resultats: clone(X.resultats) }) : null);
   if (!reste) finSerie();
+  // dernier exercice : la reprise garde le bilan (la note, les copies) jusqu'à ce qu'il l'ait vu (R5)
+  if (!X.garder) majReprise(repriseVide(Object.assign({ palier: X.palier, section: X.section, mode: X.mode, lecon: X.lecon, fiche: X.fiche, i: reste ? X.i + 1 : X.i, exos: clone(X.exos), resultats: clone(X.resultats) }, reste ? {} : { bilan: clone(X.issue) })));
   renderExo();
 }
 /* Fin d'une série : ce qu'elle valide (D38), l'examen (80 %), le diagnostic (placement). */
@@ -1502,7 +1519,9 @@ function finSerie() {
     const pts = X.resultats.reduce((a, r) => a + (r.points || 0), 0), tot = X.resultats.reduce((a, r) => a + (r.total || 0), 0);
     const o = PA.apresExamenPalier(prog(), id, pts, tot, X.resultats.flatMap(r => r.lignes || []), Date.now());
     ecrirePaliers(o);
-    X.issue = { pts, tot, pct: P.pourcent(pts, tot), reussi: o[id].statut === "valide", codes: o[id].remediation ? o[id].remediation.codes : [] }; return;
+    // reussi : l'examen d'aujourd'hui, et non le palier, qui a pu être validé avant (R4)
+    const p = o[id], reussi = P.reussi(pts, tot);
+    X.issue = { pts, tot, pct: P.pourcent(pts, tot), reussi, codes: reussi ? [] : PA.codesDominants(X.resultats.flatMap(r => r.lignes || [])), garde: !reussi && p.statut === "valide", meilleur: p.meilleurExamen != null && p.meilleurExamen >= 80 ? p.meilleurExamen : null }; return;
   }
   const niveaux = X.resultats.filter(r => !r.jumeau).flatMap(r => r.niveaux || []);
   const aRefaire = sec !== "seul" && A.serieAFaire(niveaux);
@@ -1525,7 +1544,7 @@ function exoSuivant() {
 }
 function continuer() {
   if (X && X.i + 1 < X.exos.length) { X.i++; return ouvrirExo(null); }
-  Q = null; aller(X ? "bilan" : "accueil");
+  Q = null; if (X) fermerReprise(); aller(X ? "bilan" : "accueil");
 }
 function quitterPause(action) {
   const p = PAUSE || {};
@@ -1567,7 +1586,7 @@ function renderBilan() {
   if (sec === "examen") {
     titre = is.reussi ? "Palier " + id + " validé !" : "Examen : " + is.pct + " %";
     texte = is.reussi ? is.pct + " % (" + is.pts + " points sur " + is.tot + ")." + (PA.estBase(id) ? " La base " + id + " est acquise." : PA.estLibre(id) ? " Le palier " + id + " est acquis." : " Le palier suivant est ouvert.")
-      : is.pts + " points sur " + is.tot + " : il faut 80 %. " + (is.codes.length ? "Ce qui coince : " + is.codes.map(c => O.minuscule(D.CATALOGUE[c].nom)).join(" et ") + ". " : "") + "Mini-leçon, 4 exercices, puis un nouvel examen.";
+      : is.pts + " points sur " + is.tot + " : il faut 80 %. " + (is.codes.length ? "Ce qui coince : " + is.codes.map(c => O.minuscule(D.CATALOGUE[c].nom)).join(" et ") + ". " : "") + (is.garde ? "Le palier " + id + " reste validé" + (is.meilleur != null ? ", avec ton meilleur score : " + is.meilleur + " %." : ".") : "Mini-leçon, 4 exercices, puis un nouvel examen.");
   } else if (sec === "diagnostic") {
     titre = "Test diagnostic terminé";
     texte = (is.depart && PA.LIVRES.includes(is.depart) ? "Tu commences au palier " + is.depart + " : " + O.minuscule(P.PALIERS.find(p => p.id === is.depart).nom) + "." : "P1 à P5 sont acquis.")
@@ -1583,11 +1602,11 @@ function renderBilan() {
   $("#app").innerHTML = `<div class="wrap">
     <div class="top"><h1>${esc(titre)}</h1>${pastille()}</div>
     ${texte ? `<p>${esc(texte)}</p>` : ""}
-    ${PA.estLecon(sec) ? `<p class="fiche">${esc((LS.lire("mm.fiches") || {})[X.fiche] || "")}</p><p class="note">Cette fiche est maintenant dans ton mémo.</p>` : ""}
+    ${PA.estLecon(sec) ? `<p class="fiche">${esc(texteFiche(X.fiche))}</p><p class="note">Cette fiche est maintenant dans ton mémo.</p>` : ""}
     <div class="row"><button class="btn ghost small" onclick="plier(true)">Tout déplier</button><button class="btn ghost small" onclick="plier(false)">Tout replier</button></div>
     ${corrections}
     <div class="row">${X.garder && repriseCourante() ? '<button class="btn" onclick="reprendre()">Revenir à mon exercice</button>' : ""}${suiv ? `<button class="btn" id="suivante" onclick="lancer('${suiv.palier}','${suiv.section}')">Section suivante : ${esc(O.minuscule(PA.nomSection(suiv.palier, suiv.section)))} · ${esc(suiv.palier + " " + nomP)}</button>` : ""}
-      ${sec !== "diagnostic" && sec !== "examen" ? `<button class="btn ghost" onclick="lancer('${id}','${sec}')">${PA.estLecon(sec) ? "Revoir la leçon" : "Refaire avec d'autres nombres"}</button>` : ""}
+      ${sec !== "diagnostic" && sec !== "examen" ? `<button class="btn ghost" onclick="${X.garder ? `revoirBase('${id}')` : `lancer('${id}','${sec}')`}">${PA.estLecon(sec) ? "Revoir la leçon" : "Refaire avec d'autres nombres"}</button>` : ""}
       <button class="btn ghost" onclick="aller('accueil')">Accueil</button></div>
     ${attend ? '<p class="note">Une seule nouvelle notion par séance : cette leçon t\'attend à la prochaine.</p>' : ""}
   </div>`;
@@ -1753,6 +1772,30 @@ function majVue() {
   if (vue === "exo") cadrer();
 }
 if (window.visualViewport) { visualViewport.addEventListener("resize", majVue); visualViewport.addEventListener("scroll", majVue); }
+/* Double appui (R3) : le deuxième tombait sur la question suivante, jamais lue. Après un bouton qui valide ou qui fait avancer, l'écran vient de changer :
+   pendant 450 ms, plus aucun bouton ne répond. Le clavier maths n'attend pas : une touche tapée après OK compte, et OK redevient libre dès qu'il a tapé quelque chose.
+   Le délai part de la fin du dessin : sur un téléphone lent, un appui fait pendant le dessin ne compte pas non plus. */
+const DELAI_APPUI = 450, AVANCE = /^(choisir|validerLigne|exoSuivant|quitterPause|lancer|reprendre|sectionSuivante|aToi|commencerRemediation|aller|retour|revoirBase|ouvrirMethode|ouvrirParent|indice|effacerDerniere)\(/;
+let verrou = 0, verrouClavier = false, avance = false;
+/* Ce que fait cet évènement : « avance » (valide ou change d'écran), « lettre » (une touche du clavier maths), « autre » bouton, ou rien à surveiller. */
+function natureAppui(ev) {
+  if (ev.type === "keydown") return ev.key === "Enter" && ev.target.matches("#champ, .trou") ? "avance" : null;                 // Entrée sur un bouton : son « click » suit
+  const touche = ev.target.closest("#clavier button"), b = touche || ev.target.closest("button, summary, [data-repere]");
+  if (!b || b.closest(".pinpad")) return null;
+  if (touche) return ev.type === "pointerdown" || ev.detail === 0 ? (touche.dataset.k === "ok" ? "avance" : "lettre") : null;      // le clavier agit dès l'appui
+  if (b.matches("[data-repere]")) return ev.type === "pointerdown" ? "autre" : null;
+  return ev.type === "click" ? (AVANCE.test(b.getAttribute("onclick") || "") ? "avance" : "autre") : null;
+}
+function garderAppui(ev) {
+  if (!ev.isTrusted || !ev.target.closest) return;
+  if (ev.type === "keydown" && ev.key === "Enter" && ev.repeat) { ev.preventDefault(); ev.stopImmediatePropagation(); return; }      // Entrée gardée enfoncée
+  const n = natureAppui(ev); if (!n) return;
+  if (ev.timeStamp < verrou && !(n === "lettre" && verrouClavier)) { ev.preventDefault(); ev.stopImmediatePropagation(); return; }
+  if (n === "lettre") verrou = 0;
+  if (n === "avance") { avance = true; verrouClavier = ev.type === "keydown" || !!ev.target.closest("#clavier"); verrou = ev.timeStamp + DELAI_APPUI; }
+}
+for (const t of ["pointerdown", "click", "keydown"]) { document.addEventListener(t, garderAppui, true); window.addEventListener(t, () => { if (avance) { avance = false; verrou = performance.now() + DELAI_APPUI; } }); }
+document.addEventListener("input", () => { verrou = 0; }, true);
 window.addEventListener("online", () => { if (FAM && !DB) initSync(); vidage(); });
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") quitterPage(); else vidage(); });
 window.addEventListener("pagehide", quitterPage);
@@ -1765,8 +1808,7 @@ async function demarrerFamille(initial) {
   S = completer(initial || LS.lire(LF("etat")) || etatDefaut());
   SEANCE = LS.lire(LF("seance"));
   FILE = MM.file.creerFile(stockageFile, envoyerOp);
-  for (const op of FILE.enAttente()) if (op.chemin === RACINE && op.type === "update") O.fusionner(S, op.donnees);
-  S = completer(S); LS.ecrire(LF("etat"), S);
+  S = completer(avecAttente(S)); LS.ecrire(LF("etat"), S);
   if (vue === "appairage" || vue === "pin") vue = "accueil";
   render();
   Promise.all(PA.LIVRES.concat(PA.LECONS_SEULES, PA.BASES_LIVREES).flatMap(id => PA.lecons(id)).map(l => chargerLecon(l).catch(() => null))).then(() => { if (vue === "accueil") render(); });

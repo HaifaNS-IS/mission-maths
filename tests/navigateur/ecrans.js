@@ -87,7 +87,7 @@ function marcher() {
   for (const id of ids) {
     const secs = id === "P0" ? ["diagnostic"] : PA.ordre(id).filter(s => !PA.estLecon(s) && PA.CONTENU[id] && (PA.CONTENU[id][s] || []).length);
     for (const s of secs) {
-      lancer(id, s);
+      S.eleve.reprise = null; lancer(id, s);      // sans le bilan de l'examen d'avant, jamais regardé ici (R5)
       if (vue !== "focus" && !Q) { fautes.push(id + " " + s + " : la série ne s'ouvre pas"); continue; }
       for (let i = 0; i < X.exos.length; i++) {
         X.i = i; Q = null; ouvrirExo(null);

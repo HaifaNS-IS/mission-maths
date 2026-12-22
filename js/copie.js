@@ -80,6 +80,14 @@
     }
     return Q;
   }
+  /* Un exercice d'examen P1 à P4 noté par la v0.8.2, dans un examen repris (R12) : ses lignes sont relues avec la règle d'aujourd'hui, pour que la note et la copie disent la même chose.
+     La v0.8.2 fermait l'exercice après une ligne juste de trop : si toutes ses lignes sont justes, il a tous ses points. Un exercice noté ici garde sa note. */
+  function renoter(exo, r) {
+    if (moteurDe(exo) || r.points == null) return r;
+    const Q = rejouer(exo, r.lignes); if (!Q) return r;
+    const s = score(exo, Q.journal, Q.etapes), points = !Q.fini && !Q.journal.some(l => l.juste === false) ? r.total : s.points;
+    return points === r.points || s.total !== r.total ? r : Object.assign({}, r, { points });
+  }
   /* L'explication d'une ligne acceptée sans aide et comptée fausse ; jamais d'exception : au pire, le nom et le réflexe du catalogue. */
   function explication(a) {
     if (!a || a.statut !== "faux") return null;
@@ -101,6 +109,6 @@
     return s;
   }
 
-  MM.copie = { moteurDe, typeEtape, ligneDe, precisionDe, jugerSimple, atteinte, pas, nouvelle, score, entreeDe, rejouer, explication, aRanger, etatRepris };
+  MM.copie = { moteurDe, typeEtape, ligneDe, precisionDe, jugerSimple, atteinte, pas, nouvelle, score, entreeDe, rejouer, renoter, explication, aRanger, etatRepris };
   if (typeof module !== "undefined" && module.exports) module.exports = MM;
 })(typeof globalThis !== "undefined" ? globalThis : this);

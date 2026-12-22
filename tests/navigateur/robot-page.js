@@ -154,6 +154,7 @@ window.ROBOT = (() => {
       for (const p of t.split(/(?<=[.!?…]) /)) if (nbMots(p) >= 15) defaut("I6", "phrase de 15 mots ou plus : « " + p + " »");
       const s = /ne connais pas le symbole « (.+?) »/.exec(t); if (s && ($("#clavier") && [...document.querySelectorAll("#clavier button")].some(b => (b.dataset.k || "").trim() === s[1]))) defaut("I4", "la touche « " + s[1] + " » existe, mais l'app dit ne pas la connaître");
       if (/δ|[≈=] \.(\s|$)| et [a-c] et |\((\d+)\) × \(\1\)/.test(t)) defaut("I6", "phrase abîmée : « " + t.slice(0, 140) + " »");
+      if (e.matches(".fb p") && /^Mais (?![a-z](?![a-zà-ÿ'’]))/.test(t)) defaut("I6", "phrase qui commence par « Mais » sans rien avant : « " + t.slice(0, 90) + " »");      // R8
       if (e.matches(".fb p") && /^[a-zà-ÿ]{2,}/.test(t) && !/^(sin|cos|tan)\b/.test(t)) defaut("I6", "phrase qui commence par une minuscule : « " + t.slice(0, 90) + " »");
     }
     if (!Q || $("#focus").classList.contains("hidden")) return;
@@ -192,7 +193,8 @@ window.ROBOT = (() => {
     for (const m of document.querySelectorAll(".enonce .formules")) if (box(m).height && m.scrollWidth > m.clientWidth + 2 && getComputedStyle(m).overflowX !== "visible") f("formule coupée à droite : « " + m.textContent.trim().slice(0, 60) + " »");
     const ti = document.querySelector(".xtete .titre"); if (ti && ti.scrollWidth > ti.clientWidth + 1) info("I7", "titre coupé par « … » : « " + ti.textContent + " » (" + ti.clientWidth + " px pour " + ti.scrollWidth + ")");
     for (const m of document.querySelectorAll("#lignes .mscroll, .enonce .mscroll")) if (m.scrollWidth > m.clientWidth + 1) defaut("I7", "[" + quoi + "] ligne plus large que l'écran (à faire défiler) : « " + m.textContent + " »", { large: m.scrollWidth, place: m.clientWidth });
-    if (Q && Q.fini) { const s = $("#suite"); if (!s) return f("pas de bouton suite"); s.scrollIntoView({ block: "nearest" }); if (!dessous(s)) f("bouton « suite » pas cliquable"); return; }
+    if (Q && Q.fini) { // R11 : sans défiler, il voit le bouton en entier et sa première ligne marquée
+      const s = $("#suite"), zb = box($("#lignes")), ko = document.querySelector("#lignes .ligne.ko"); if (!s) return f("pas de bouton suite"); if (!dessous(s)) f("bouton « suite » pas cliquable"); if (box(s).bottom > zb.bottom + 0.5 || box(s).top < zb.top) f("bouton « suite » rogné"); if (ko && (box(ko).top < zb.top - 1 || box(ko).bottom > box(s).top + 1)) f("la première ligne marquée est hors écran"); return; }
     const z = $("#lignes"), a = $("#active"), kb = $("#clavier"); if (!a) return f("aucune étape active");
     const bz = box(z), bas = kb ? box(kb).top : H, ok = kb && kb.querySelector(".ok");
     if (ok && (!dessous(ok) || box(ok).bottom > H + 0.5)) f("touche OK cachée");
@@ -216,14 +218,19 @@ window.ROBOT = (() => {
       const c = champActif && champActif();
       if (kb && c && !v0.champ) { const sauve = c.value, st = z.scrollTop; touche("1"); const v1 = etatVue(); c.value = sauve; if (c.id === "champ") Q.brouillon = sauve; else lireTrous(); if (!v1.champ) f("il tape à l'aveugle : après le message, la case reste cachée pendant la frappe", { zone: Math.round(place), message: Math.round(bf.height) }); z.scrollTop = st; }
       // en faisant défiler, atteint-on tout le message ?
-      const st = z.scrollTop; z.scrollTop = 1e6; if (box(fb).bottom > bas + 1) f("bas du message inatteignable"); z.scrollTop = st;
+      // et pendant qu'il lit la fin, la case (ou les boutons) reste collée en haut
+      const st = z.scrollTop, co = a.querySelector(".colle"); z.scrollTop = 1e6; if (box(fb).bottom > bas + 1) f("bas du message inatteignable"); if (kb && Q.fb.t !== "bon" && vis < 0.99 && co.offsetHeight <= place * .6 && !etatVue().champ) f("en lisant la fin du message, la case disparaît"); z.scrollTop = st;
     }
+    // P12 et P13 sans aide (série seul, examen, jumeau) : pas de formule à l'écran (D115, D123)
+    if (Q.mode === "controle" && /^P1[23]$/.test(C.palier) && [...document.querySelectorAll(".formules")].some(x => box(x).height)) f("formules visibles sans aide");
     const tri = en.querySelector("svg.tri"), rep = en.querySelector("svg.repere");
     if (tri) { if (box(tri).height < 79.5) f("triangle trop petit (" + Math.round(box(tri).height) + ")"); for (const t of tri.querySelectorAll("text")) if (t.textContent.trim() && box(t).height < 10.5) { f("lettres du triangle trop petites (" + box(t).height.toFixed(1) + ")"); break; } }
     if (tri) etiquettesLibres(tri, f);
     // Q21 : le repère est la question. Des nombres d'au moins 8 px et des carreaux d'au moins 12 px, au pire (320 px de large, avec un message) ; avant : 5 et 9
     const repere = rep || document.querySelector("#active svg.repere"); if (repere) { const t = repere.querySelector(".grad text"), u = box(repere).width / 320 * 24, h = t ? parseFloat(getComputedStyle(t).fontSize) * u / 24 : 99;      // la taille du texte, et non sa boîte : le moteur Safari arrondit les boîtes au pixel
       if (h < 7.9) f("nombres du repère illisibles (" + h.toFixed(1) + " px)"); if (u < 12) f("carreaux du repère trop petits (" + u.toFixed(1) + " px)"); }
+    // R7 : le repère à toucher est entier, message ou pas : le point à placer peut être sur son bord
+    const aT = a.querySelector("svg[data-repere]"); if (aT && (box(aT).top < bz.top - 1 || box(aT).bottom > bas + 1)) f("le repère à toucher est coupé (" + Math.round(Math.max(bz.top - box(aT).top, box(aT).bottom - bas)) + " px)");
     consigneUtile(f);
   }
   /* Q5, Q29 : clavier ouvert, la consigne de l'énoncé se range. Ce qu'elle a d'indispensable doit être redit par l'étape. */
