@@ -15,6 +15,8 @@
   /* ---------- écriture ---------- */
   const ecr = v => { v = F(v); return v.estEntier() ? v.texte() : (v.decimal() || v.texte()); };    // 6,7 plutôt que 67/10
   const par = v => F(v).signe() < 0 ? "(" + ecr(v) + ")" : ecr(v);                                   // un négatif après une opération
+  const liste = l => MM.outils.liste(l);                                                              // « a, b et c »
+  const arrondi = v => { v = F(v); return N.auCentieme(v) ? ecr(v) : ecr(N.centieme(v)); };          // une valeur qui ne tient pas en 2 décimales : 25/6 → 4,17
   const ecrireLigne = ast => { const m = N.FORMES.nombre(ast) ? N.valeur(ast) : null; return m ? ecr(m) : N.ecrire(ast); };
 
   /* ---------- les étapes ---------- */
@@ -60,9 +62,11 @@
     const r = racDe(s); if (!r) return [];
     return [b.oppose().plus(r).sur(d2), b.oppose().moins(r).sur(d2)];
   }
-  /* Tolérance quand SON Δ n'est pas un carré parfait (possible seulement après une erreur, sans aide) : √Δ et x au dixième près. */
+  /* Tolérance quand SON Δ n'est pas un carré parfait (possible seulement après une erreur, sans aide) : √Δ et x au dixième près (D60).
+     Pareil quand ses x ne tombent pas juste : Δ = 361 et a = 3 donnent 25/6, qu'il lit 4,17 à la calculatrice (Q13). Les vraies solutions sont entières : là, rien n'est toléré. */
   const TOL = F("0.05");
   const proche = (v, x, tol) => tol ? v.moins(x).abs().cmp(TOL) <= 0 : v.egal(x);
+  const approxDe = s => !!s.approx || solutionsDe(s).some(x => !N.auCentieme(x));
 
   /* ---------- le chemin : les étapes à faire, selon le mode et le signe de SON Δ ---------- */
   function etapes(exo, mode, etat) {
@@ -82,14 +86,16 @@
     const sols = solutionsDe(s);
     if (e.id === "x0") return sols[0];
     if (e.id === "x1") return sols[0];
-    if (e.id === "x2") return s.x1 != null && sols[1] && proche(F(s.x1), sols[1], s.approx) ? sols[0] : sols[1];
+    if (e.id === "x2") return s.x1 != null && sols[1] && proche(F(s.x1), sols[1], approxDe(s)) ? sols[0] : sols[1];
     return null;
   }
   function attenduTexte(e, s) {
     if (e.id === "coefs") return "a = " + ecr(s.a) + " ; b = " + ecr(s.b) + " ; c = " + ecr(s.c);
     const v = attenduValeur(e, s);
-    return v == null ? "" : ecr(v);
+    return v == null ? (e.id === "rac" && F(s.delta).signe() > 0 ? racineArrondie(s.delta) : "") : arrondi(v);
   }
+  /* √Δ quand SON Δ n'est pas un carré parfait : « ≈ 9,85 », que la case accepte telle quelle (Q39). */
+  const racineArrondie = d => "≈ " + ecr(F(Math.sqrt(F(d).approx()).toFixed(2)));
   /* La ligne de départ d'une étape de calcul : la formule, remplacée avec SES valeurs (sert de modèle à l'échelle d'aide). */
   function departEtape(e, s) {
     if (e.id === "coefs") return null;
@@ -100,8 +106,14 @@
     if (e.id === "x0") return ecr(F(s.b).oppose()) + " ÷ " + bas;
     const r = racDe(s); if (!r) return null;
     let signe = e.id === "x1" ? "+" : MOINS;
-    if (e.id === "x2" && s.x1 != null) { const sols = solutionsDe(s); if (sols[1] && proche(F(s.x1), sols[1], s.approx)) signe = "+"; }
+    if (e.id === "x2" && s.x1 != null) { const sols = solutionsDe(s); if (sols[1] && proche(F(s.x1), sols[1], approxDe(s))) signe = "+"; }
     return "(" + mb + " " + signe + " " + ecr(r) + ") ÷ " + bas;
+  }
+  /* Le nom écrit devant la case (« Δ = », « x₁ = »), un = ou un ≈ seul en tête : acceptés et retirés, comme en géométrie. */
+  function sansNom(e, texte) {
+    const t = String(texte == null ? "" : texte), net = u => u.replace(/\s/g, "").replace(/₁/g, "1").replace(/₂/g, "2").toLowerCase();
+    const m = /^\s*([^=≈]*)[=≈]\s*([^=≈]+)$/.exec(t), nom = net((e.prefixe || "").replace(/[=≈]/g, ""));
+    return m && (!m[1].trim() || net(m[1]) === nom) ? m[2] : t;
   }
 
   /* ---------- erreurs types, à la première ligne d'une étape (calculées à partir de SES valeurs) ----------
@@ -127,23 +139,23 @@
       if (!a.egal(1)) aj(null, b.oppose().sur(a), { sorte: "sans2" });
     }
     const bons = valeursAcceptees(e, s).valeurs;
-    return out.filter(k => !bons.some(x => proche(k.valeur, x, s.approx)));
+    return out.filter(k => !bons.some(x => proche(k.valeur, x, approxDe(s))));
   }
   /* Ce qui est accepté à une étape : x₁ et x₂ dans n'importe quel ordre (QA 5). */
   function valeursAcceptees(e, s) {
-    if (e.id === "x1") return { valeurs: solutionsDe(s), tol: s.approx };
+    if (e.id === "x1") return { valeurs: solutionsDe(s), tol: approxDe(s) };
     if (e.id === "x2") {
-      const sols = solutionsDe(s), deja = s.x1 != null ? sols.find(x => proche(F(s.x1), x, s.approx)) : null;
-      return { valeurs: deja ? sols.filter(x => x !== deja) : sols, tol: s.approx, deja };
+      const sols = solutionsDe(s), deja = s.x1 != null ? sols.find(x => proche(F(s.x1), x, approxDe(s))) : null;
+      return { valeurs: deja ? sols.filter(x => x !== deja) : sols, tol: approxDe(s), deja };
     }
     const v = attenduValeur(e, s);
-    return { valeurs: v ? [v] : [], tol: false };
+    return { valeurs: v ? [v] : [], tol: e.id === "x0" && approxDe(s) };
   }
 
   /* ---------- jugement d'une étape ---------- */
   const illisible = message => ({ statut: "illisible", message });
   function verdict(e, statut, o) {
-    const v = Object.assign({ statut, code: null, diag: null, fin: true }, o, { saisie: e.prefixe + (o.ecrit || "") });
+    const v = Object.assign({ statut, code: null, diag: null, fin: true }, o, { saisie: (o.approche ? e.prefixe.replace(" = ", " ≈ ") : e.prefixe) + (o.ecrit || "") });
     if (statut === "incomplet") v.message = "C'est juste. Continue jusqu'à un seul nombre.";
     // le parent lit le nom de l'erreur, puis le détail chiffré (« Racine confondue avec carré : √49 = 7, pas 2401 »)
     const CAT = MM.diag.CATALOGUE;
@@ -191,7 +203,7 @@
 
   function jugerNb(e, s, texte) {
     const lu = MM.saisie.lireNombre(texte);
-    if (!lu.ok) return illisible(lu.message);
+    if (!lu.ok) return illisible(/[=<>≈]/.test(texte) ? "Tape le nombre de solutions : 2, 1 ou 0." : lu.message);
     const v = lu.valeur;
     if (!v.estEntier() || ![0, 1, 2].includes(Number(v.n))) return illisible("Tape le nombre de solutions : 2, 1 ou 0.");
     const n = Number(v.n), bon = nbDe(s.delta), ecrit = String(n);
@@ -203,10 +215,14 @@
   }
 
   function jugerRacine(e, s, texte) {
+    texte = sansNom(e, texte);
+    const d = F(s.delta), r = d.racine(), rac = /^\s*√\s*\(?([^√()]+)\)?\s*$/.exec(texte), sous = rac && N.lire(rac[1]);
+    // « √81 » : le bon départ, pas encore le nombre (la touche √ existe, Q36) ; ce n'est jamais compté faux
+    if (/√/.test(texte)) return illisible(sous && sous.ok && sous.valeur.egal(d) ? "C'est bien √Δ. Écris maintenant sa valeur : " + (r ? "un nombre entier." : "à la calculatrice, arrondie au centième.") : "Écris la valeur de √Δ : un seul nombre, sans √.");
     const lu = N.lire(texte);
     if (!lu.ok) return illisible(lu.message);
-    const v = lu.valeur, d = F(s.delta), r = d.racine(), ecrit = ecrireLigne(lu.ast);
-    const o = { ecrit, valeur: v.cle(), ast: lu.ast, attendu: r ? ecr(r) : "≈ " + ecr(F(Math.sqrt(d.approx()).toFixed(2))) };
+    const v = lu.valeur, ecrit = ecrireLigne(lu.ast);
+    const o = { ecrit, valeur: v.cle(), ast: lu.ast, attendu: r ? ecr(r) : racineArrondie(d), approche: !r };
     // Δ pas carré parfait (après une erreur, sans aide) : une valeur approchée au dixième près est juste
     const juste = r ? v.egal(r) : v.signe() >= 0 && v.moins(TOL).fois(v.moins(TOL)).cmp(d) <= 0 && v.plus(TOL).fois(v.plus(TOL)).cmp(d) >= 0;
     if (juste) return verdict(e, "juste", o);
@@ -222,26 +238,29 @@
 
   /* Δ et x : des lignes de calcul. La 1re ligne vaut la formule remplacée avec SES valeurs ; les suivantes, sa ligne d'avant. */
   function jugerCalcul(e, s, prev, premiere, texte) {
+    texte = sansNom(e, texte);
+    if (e.id !== "delta" && /√/.test(texte)) return illisible("Remplace √Δ par sa valeur : tu l'as calculée juste avant.");
     const lu = N.lire(texte);
     if (!lu.ok) return illisible(lu.message);
-    const cur = lu.ast, v = lu.valeur, ecrit = ecrireLigne(cur), fini = N.FORMES.nombre(cur);
-    const o = { ecrit, valeur: v.cle(), ast: cur, fin: fini };
+    // un seul nombre termine l'étape ; pour x, une fraction irréductible aussi (25/6, après une erreur : la valeur exacte)
+    const cur = lu.ast, v = lu.valeur, fini = N.FORMES.nombre(cur) || (e.id !== "delta" && N.fractionFinie(cur)), ecrit = N.FORMES.nombre(cur) || !fini ? ecrireLigne(cur) : v.texte();
+    const o = { ecrit, valeur: v.cle(), ast: cur, fin: fini }, tol = e.id !== "delta" && approxDe(s);
     if (!premiere && prev) {
       const v0 = N.valeur(prev);
-      o.attendu = ecr(v0);
-      if (proche(v, v0, s.approx)) return verdict(e, fini ? "juste" : "incomplet", o);
+      o.attendu = o.final = e.id === "delta" ? ecr(v0) : arrondi(v0);
+      if (proche(v, v0, tol)) return verdict(e, fini ? "juste" : "incomplet", Object.assign(o, { approche: fini && !v.egal(v0) }));
       const d = apresCarre(prev, cur) || N.diagnostiquer(prev, cur);
       return verdict(e, "faux", Object.assign(o, { code: d.code || null, diag: d, attendu: N.prochaine(prev, N.formeAtteinte(cur) || "nombre"),
         precision: precisionNombre(d, e, v0, v) }));
     }
-    const acc = valeursAcceptees(e, s);
-    o.attendu = acc.valeurs.length ? ecr(acc.valeurs[0]) : "";
-    if (acc.valeurs.some(x => proche(v, x, acc.tol))) return verdict(e, fini ? "juste" : "incomplet", o);
+    const acc = valeursAcceptees(e, s), pris = acc.valeurs.find(x => proche(v, x, acc.tol));
+    o.attendu = o.final = acc.valeurs.length ? arrondi(acc.valeurs[0]) : "";
+    if (pris) return verdict(e, fini ? "juste" : "incomplet", Object.assign(o, { approche: fini && !v.egal(pris) }));
     // ordre : une solution déjà trouvée, puis les codes du second degré, puis ceux du moteur des nombres (signe, priorités, calcul),
     // puis les erreurs localisées hors catalogue ; sinon, le remplacement lui-même ne tient pas
     let d = null;
-    if (e.id === "x2" && acc.deja && proche(v, acc.deja, s.approx)) d = { p5: true, code: null, detail: { p5: true, sorte: "deja" } };
-    const ks = d ? [] : candidats(e, s).filter(x => proche(v, x.valeur, s.approx)), k = ks.find(x => x.code);
+    if (e.id === "x2" && acc.deja && proche(v, acc.deja, acc.tol)) d = { p5: true, code: null, detail: { p5: true, sorte: "deja" } };
+    const ks = d ? [] : candidats(e, s).filter(x => proche(v, x.valeur, tol)), k = ks.find(x => x.code);
     if (k) d = { p5: true, code: k.code, detail: k.detail };
     const n = !d && prev ? apresCarre(prev, cur) || N.diagnostiquer(prev, cur) : null;
     if (n && n.code) d = n;
@@ -412,34 +431,34 @@
   const NOM_CASE = { a: "a", b: "b", c: "c" };
   function expliquer(d, variante) {
     const CAT = MM.diag.CATALOGUE, x = (d && d.detail) || {}, code = (d && d.code) || null, v2 = variante === 2;
-    const fin = (titre, bon, ou, regle, suite) => ({ code, titre, bon, ou, regle, suite: suite || "", reflexe: code && CAT[code] ? CAT[code].reflexe : "", variante: v2 ? 2 : 1 });
+    const fin = (titre, bon, ou, regle, suite) => ({ code, titre, bon, ou, regle, suite: suite || "", reflexe: MM.diag.reflexeDe(code, x), variante: v2 ? 2 : 1 });
     const nom = c => (CAT[c] && CAT[c].nom) || "Erreur";
     if (x.sorte === "coefs") {
       const faux = x.cases.filter(c => !c.ok), ordre = ["aun", "signe", "x", "echange", "autre"];
       const sorte = ordre.find(o => faux.some(c => c.sorte === o)), lesquels = faux.filter(c => c.sorte === sorte).map(c => NOM_CASE[c.lettre]);
-      const L = lesquels.join(" et "), autres = faux.filter(c => c.sorte !== sorte).map(c => NOM_CASE[c.lettre]);
+      const L = liste(lesquels), un = lesquels.length === 1, autres = faux.filter(c => c.sorte !== sorte).map(c => NOM_CASE[c.lettre]);
       const bon = faux.length === 1 ? "Les deux autres cases sont justes." : faux.length === 2 ? "Une case est juste." : "Tu as bien rempli les trois cases.";
-      const suite = autres.length ? "Regarde aussi la case " + autres.join(" et ") + "." : "";
+      const suite = autres.length ? "Regarde aussi " + (autres.length > 1 ? "les cases " : "la case ") + liste(autres) + "." : "";
       if (sorte === "aun") return fin(nom("A-UN"), bon, faux.find(c => c.sorte === "aun").saisi.includes("x") ? "Mais a est un nombre, pas x²." : "Mais a ne vaut jamais 0 : il y a bien un x².",
         v2 ? "Teste : 0 × x² vaut toujours 0. Or ton x² est bien là." : "Un x² seul cache un nombre devant lui, comme un x seul.", suite);
-      if (sorte === "signe") return fin(nom("ABC-SIG"), faux.length === lesquels.length ? "Tu as bien trouvé les nombres." : bon, "Mais le signe de " + L + " n'est pas le bon.",
+      if (sorte === "signe") return fin(nom("ABC-SIG"), faux.length === lesquels.length ? "Tu as bien trouvé les nombres." : bon, un ? "Mais le signe de " + L + " n'est pas le bon." : "Mais les signes de " + L + " ne sont pas les bons.",
         v2 ? "Réécris l'équation avec des + seulement : chaque moins entre dans son nombre." : "Le signe juste devant le nombre fait partie du nombre.", suite);
-      if (sorte === "x") return fin("Un x en trop", bon, "Mais " + L + " est un nombre : écris-le sans le x.",
-        v2 ? "Cache le x avec ton doigt : ce qui reste devant, c'est le nombre." : "a, b et c sont les nombres devant x², devant x, et le nombre seul.", suite);
+      if (sorte === "x") return fin("Un x en trop", bon, un ? "Mais " + L + " est un nombre : écris-le sans le x." : "Mais " + L + " sont des nombres : écris-les sans le x.",
+        v2 ? "Cache le x avec ton doigt : ce qui reste devant, c'est le nombre." : "a est devant x², b devant x, et c est le nombre seul.", suite);
       if (sorte === "echange") return fin("b et c inversés", "Tu as bien trouvé les nombres.", "Mais tu as inversé b et c.",
         v2 ? "Range l'équation : x², puis x, puis le nombre seul." : "b est le nombre devant x. c est le nombre seul.", suite);
-      return fin("Coefficient mal lu", bon, "Mais la case " + L + " ne correspond pas à l'équation.",
+      return fin("Coefficient mal lu", bon, un ? "Mais la case " + L + " ne correspond pas à l'équation." : "Mais les cases " + L + " ne correspondent pas à l'équation.",
         v2 ? "Entoure chaque terme de l'équation, puis lis son nombre." : "a devant x², b devant x, c le nombre seul. Avec leur signe.", suite);
     }
     if (x.sorte === "nb") return fin(nom("SOL-NB"), "Tu as Δ : c'est lui qui décide.", "Mais le nombre de solutions ne suit pas le signe de Δ.",
       v2 ? "Dans la formule, il y a √Δ : peut-on la calculer ? Vaut-elle 0 ?" : "Regarde si Δ est positif, nul ou négatif.");
     if (x.sorte === "rac") {
-      const v = F(x.saisi), dd = F(x.delta), teste = ecr(v) + " × " + ecr(v) + " = " + ecr(F(x.carre)) + ", pas " + ecr(dd) + ".";
+      const v = F(x.saisi), dd = F(x.delta), teste = F(x.carre).fois(F(x.carre)).egal(dd) ? ecr(v) + " × " + ecr(v) + " ne fait pas " + ecr(dd) + "." : ecr(v) + " × " + ecr(v) + " = " + ecr(F(x.carre)) + ", pas " + ecr(dd) + ".";      // 2 pour √16 : « 2 × 2 = 4 » donnerait la réponse
       const regle = v2 ? "Teste ton nombre : fois lui-même, il doit redonner Δ." : "La racine, c'est le chemin retour du carré : quel nombre, fois lui-même, donne Δ ?";
       if (x.cas === "carre") return fin(nom("RAC-SQ"), "Tu es sur la bonne étape.", "Mais tu as calculé Δ au carré, pas sa racine.", regle);
       if (x.cas === "moitie") return fin("Racine carrée", "Tu es sur la bonne étape.", "Mais la racine carrée n'est pas la moitié.", v2 ? "Teste : " + teste : regle);
       if (x.cas === "oubli") return fin("Racine carrée", "Tu es sur la bonne étape.", "Mais tu as recopié Δ : il faut sa racine.", regle);
-      if (x.cas === "signe") return fin("Racine carrée", "Ton nombre est bon, sans le signe.", "Mais une racine carrée n'est jamais négative.", "√Δ est le nombre positif qui, fois lui-même, donne Δ.");
+      if (x.cas === "signe") return fin("Racine carrée", "Ton nombre est bon, sans le signe.", "Mais une racine carrée n'est jamais négative.", v2 ? "√Δ, c'est la longueur du côté d'un carré d'aire Δ." : "√Δ est le nombre positif qui, fois lui-même, donne Δ.");
       if (x.cas === "essai") return fin(nom("CALC"), "Tu cherches le bon nombre.", "Mais " + teste, v2 ? regle : "Essaie un nombre plus " + (F(x.carre).cmp(dd) > 0 ? "petit." : "grand."));
       return fin("Racine carrée", "Tu es sur la bonne étape.", "Mais ce nombre, fois lui-même, ne redonne pas Δ.", regle);
     }
@@ -451,7 +470,7 @@
     if (x.sorte === "abc-delta") return fin(nom("ABC-SIG"), "Ton b² est bien posé.", "Mais dans 4ac, un signe s'est perdu en remplaçant.",
       v2 ? "Écris d'abord 4 × a × c avec les nombres, signe compris." : "Recopie a et c avec leur signe, entre parenthèses s'ils sont négatifs.");
     if (x.sorte === "carre2") return fin(nom("CALC"), "Tu as bien remplacé.", "Mais le carré, c'est un nombre fois lui-même, pas fois 2.",
-      v2 ? "Au carré : deux fois le même nombre, multipliés entre eux." : (x.carre || "(" + ecr(b) + ")²") + " = " + "(" + ecr(b) + ") × (" + ecr(b) + ").");
+      v2 ? "Au carré : deux fois le même nombre, multipliés entre eux." : (x.carre || par(b) + "²") + " = " + par(b) + " × " + par(b) + ".");
     if (x.sorte === "moinsb") return fin(nom("DELTA-SQ"), "Tu as bien posé la formule.", "Mais −b, c'est l'opposé de b : change son signe.",
       v2 ? "Écris −b comme −(" + ecr(b) + "), puis enlève les parenthèses." : "Ici b est " + ecr(b) + " : −b a le signe contraire.");
     if (x.sorte === "haut") return fin(nom("PRIO"), "Tu as les bons nombres.", "Mais la division porte sur tout le haut, pas seulement sur √Δ.",
@@ -533,7 +552,7 @@
     return null;
   }
 
-  MM.second = { ETAPES, etape, calculer, etatInitial, etapes, attenduValeur, attenduTexte, departEtape, candidats, valeursAcceptees, juger, apres,
+  MM.second = { sansNom, arrondi, ETAPES, etape, calculer, etatInitial, etapes, attenduValeur, attenduTexte, departEtape, candidats, valeursAcceptees, juger, apres,
     entrer, terminer, pas, nouveau, jouer, score, premiereLigne, reponsesFausses, corrige, construire, expliquer, precision, piege, ecr, ecrireLigne };
   if (typeof module !== "undefined" && module.exports) module.exports = MM;
 })(typeof globalThis !== "undefined" ? globalThis : this);

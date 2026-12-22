@@ -101,7 +101,7 @@
     trop: "Le terme entouré est-il à sa place ?",
     manque: "Il manque un terme de ce côté."
   };
-  function pointer(type, prev, cur, forme, code) {
+  function pointer(type, prev, cur, forme, code, detail) {
     const f = fautes(type, prev, cur, forme);
     const segments = f.cotes.map(c => {
       const parts = c.res.map((r, i) => ({ texte: joint(r.s, i === 0), faux: !r.ok, sorte: r.sorte }));
@@ -111,7 +111,7 @@
     const premiere = segments.flat().find(p => p.faux);
     const nb = segments.flat().filter(p => p.faux).length;
     const message = (premiere ? MESSAGES[premiere.sorte] : "Relis ta ligne terme par terme.") + (nb > 1 ? " Même chose pour les autres termes entourés." : "")
-      + (code && D.CATALOGUE[code] ? " " + D.CATALOGUE[code].reflexe : "");
+      + (code && D.CATALOGUE[code] ? " " + D.reflexeDe(code, detail) : "");
     return { segments, message, nbFautes: nb };
   }
 

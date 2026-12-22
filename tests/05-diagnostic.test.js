@@ -12,7 +12,7 @@ function explicationValable(x, code) {
   egal(x.code, code);
   for (const champ of ["bon", "ou", "regle"]) { vrai(x[champ] && x[champ].length > 8, "explication vide : " + champ); for (const p of phrases(x[champ])) vrai(mots(p) < 15, "phrase de 15 mots ou plus : " + p); }
   vrai(!/undefined|NaN|null|\[object/.test(x.bon + x.ou + x.regle + (x.suite || "")), "explication mal formée : " + x.ou + " " + x.regle);
-  egal(x.reflexe, D.CATALOGUE[code].reflexe);
+  vrai([D.CATALOGUE[code].reflexe].concat(Object.values(D.REFLEXES[code] || {})).includes(x.reflexe), "réflexe inconnu : " + x.reflexe);      // v0.8.3 (Q16) : la règle des signes d'un produit ne sert plus pour une somme
 }
 
 test("catalogue : les 17 codes du cahier des charges + CALC (validé le 15/11) + PRIO (validé le 23/11) + SOL-NB et A-UN (validés le 24/11), chacun avec nom, exemple et réflexe", () => {

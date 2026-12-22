@@ -6,6 +6,7 @@
 (function (G) {
   "use strict";
   const MM = G.MM || (G.MM = {});
+  if (typeof require === "function" && !MM.outils) require("./outils.js");
 
   /* ---------- clé de famille et liens (sans réseau) ---------- */
   const ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
@@ -31,13 +32,15 @@
   /* ---------- écriture par champs : même résultat que fusionner() de l'appareil ---------- */
   const estObjet = v => v && typeof v === "object" && !Array.isArray(v);
   /* { eleve: { reprise: r } } → [[["eleve","reprise", …], valeur], …]. Un objet est descendu champ par champ ;
-     un tableau, null, un nombre ou un texte est écrit tel quel. Un objet vide n'écrit rien (comme fusionner sur un objet existant). */
+     un tableau, null, un nombre ou un texte est écrit tel quel. Un objet vide n'écrit rien (comme fusionner sur un objet existant).
+     Le point de reprise et la remédiation sont écrits en entier : rien de l'ancien ne reste (Q10, Q14). */
   function aplatir(source, prefixe, sortie) {
     prefixe = prefixe || []; sortie = sortie || [];
+    const entiers = (MM.outils && MM.outils.ENTIERS) || [];
     for (const k of Object.keys(source)) {
       const v = source[k];
       if (v === undefined) continue;
-      if (estObjet(v)) aplatir(v, prefixe.concat([k]), sortie);
+      if (estObjet(v) && !entiers.includes(k)) aplatir(v, prefixe.concat([k]), sortie);
       else sortie.push([prefixe.concat([k]), v]);
     }
     return sortie;

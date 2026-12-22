@@ -61,10 +61,27 @@
     }
     return "?";
   }
-  /* Une liste de nombres signés : « −3 − 8 + 5 ». */
+  /* Une liste de nombres signés : « −3 − 8 + 5 », « 2,5 » (un décimal exact reste décimal : « 5/2 » se relisait « 5 ÷ 2 », refusé comme fini, Q4). */
   function ecrireListe(vals) {
     if (!vals.length) return "0";
-    return vals.map((v, i) => i === 0 ? (v.signe() < 0 ? MOINS : "") + abs(v) : (v.signe() < 0 ? " " + MOINS + " " : " + ") + abs(v)).join("");
+    return vals.map((v, i) => i === 0 ? (v.signe() < 0 ? MOINS : "") + absNum(v) : (v.signe() < 0 ? " " + MOINS + " " : " + ") + absNum(v)).join("");
+  }
+  /* Une fraction finie : irréductible, comme 4/3 ou −1/2 (2/4 reste à simplifier). */
+  const estFraction = n => { n = sansGrp(n); if (n && n.t === "neg") n = sansGrp(n.a); return !!n && n.t === "div" && FORMES.nombre(n.a) && FORMES.nombre(n.b); };
+  function fractionFinie(n) {
+    if (!estFraction(n)) return false;
+    let m = sansGrp(n); if (m.t === "neg") m = sansGrp(m.a);
+    const haut = m.a.t === "neg" ? m.a.a : m.a;
+    if (m.b.t !== "num" || haut.t !== "num") return false;                         // 2 ÷ (−3) se termine : −2/3
+    const a = valeur(m.a).abs(), b = valeur(m.b).abs(), v = a.sur(b);
+    return !v.estEntier() && v.texte() === absNum(a) + "/" + absNum(b);
+  }
+  /* Arrondi au centième, comme à la calculatrice : 25/6 → 4,17. Une valeur qui tient en 2 décimales ne change pas. */
+  const auCentieme = v => F(v).fois(100).estEntier();
+  function centieme(v) {
+    v = F(v); if (auCentieme(v)) return v;
+    const c = v.abs().fois(100), q = (2n * c.n + c.d) / (2n * c.d), r = new MM.Fraction(q, 100n);
+    return v.signe() < 0 ? r.oppose() : r;
   }
 
   /* ---------- les termes d'une somme, avec le signe écrit devant chacun ----------
@@ -117,6 +134,12 @@
     nombre: { nom: "Calcule", consigne: "Un seul nombre à la fin.", indice: "Calcule de gauche à droite, avec les signes.",
       manque: "C'est juste, mais termine le calcul : un seul nombre.", pourquoi: "On calcule de gauche à droite, signe compris." }
   };
+  /* Pourquoi cette ligne ? Selon ce qu'elle contient : des carrés, des ×, ou un seul produit sans addition (Q40 : « les × et les ÷ » pour 17² − 8²). */
+  function pourquoiProduit(n) {
+    const carre = contient(n, ["pow"]), produit = contient(n, ["mul", "div"]), somme = plats(n).length >= 2;
+    if (!somme) return carre && !produit ? "Un carré, c'est un nombre fois lui-même." : "Le signe d'abord, puis la table.";
+    return carre && produit ? "Les carrés d'abord, puis les × et les ÷." : carre ? "Les carrés passent avant les + et les −." : ETAPES.produit.pourquoi;
+  }
 
   /* ---------- lignes modèles ---------- */
   function sansParentheses(n) {        // chaque parenthèse qui contient une somme est remplacée par sa valeur
@@ -144,7 +167,7 @@
       if (FORMES[f](prev) && f !== "nombre") continue;
       const l = prochaine(prev, f);
       if (l === der) continue;
-      out.push({ id: f, forme: f, nom: ETAPES[f].nom, ligne: l, pourquoi: ETAPES[f].pourquoi });
+      out.push({ id: f, forme: f, nom: ETAPES[f].nom, ligne: l, pourquoi: f === "produit" ? pourquoiProduit(prev) : ETAPES[f].pourquoi });
       der = l; prev = E.arbre(l);
     }
     // une étape intermédiaire qui donne déjà le résultat final n'en est pas une
@@ -152,7 +175,7 @@
     if (out.length >= 2 && FORMES.nombre(E.arbre(out[out.length - 2].ligne))) out.splice(out.length - 2, 1);
     // la dernière étape donne un seul nombre : c'est toujours « Calcule »
     const der2 = out[out.length - 1];
-    if (der2 && der2.id !== "nombre" && FORMES.nombre(E.arbre(der2.ligne))) Object.assign(der2, { id: "nombre", forme: "nombre", nom: ETAPES.nombre.nom, pourquoi: der2.id === "produit" ? ETAPES.produit.pourquoi : ETAPES.nombre.pourquoi });
+    if (der2 && der2.id !== "nombre" && FORMES.nombre(E.arbre(der2.ligne))) Object.assign(der2, { id: "nombre", forme: "nombre", nom: ETAPES.nombre.nom, pourquoi: der2.id === "produit" ? der2.pourquoi : ETAPES.nombre.pourquoi });
     return out;
   }
 
@@ -265,13 +288,21 @@
 
   /* ---------- l'explication du prof (variante 2 : une autre image, ou un exemple chiffré) ---------- */
   // un décimal s'écrit en décimal (1,3 et non 13/10), comme il l'a tapé (recette du 25/11)
-  const t = v => v.estEntier() ? v.texte() : (v.decimal() || v.texte());
+  const t = v => { v = F(v); return v.estEntier() ? v.texte() : (v.decimal() || v.texte()); };
+  /* La règle des signes n'est pas la même partout (Q16) : une somme se fait à l'ascenseur ; « moins par moins » ne vaut que pour un produit ou une
+     division de deux nombres ; avec des parenthèses, le signe de chacune d'abord (compter les moins de (0 − 6) ÷ (1 − 0) donnait sa réponse fausse). */
+  function natureSigne(x) {
+    if (!x) return null;
+    if (x.sorte === "double") return "double";
+    if (x.sorte === "produit") { try { return contientParSomme(E.arbre(x.calcul)) ? "parentheses" : "produit"; } catch (e) { return "produit"; } }
+    return x.sorte === "terme" || x.sorte === "plusieurs" ? "terme" : x.sorte === "resultat" || x.sorte === "parenthese" ? "somme" : null;
+  }
   function expliquer(d, variante) {
     const CAT = MM.diag ? MM.diag.CATALOGUE : {};
     const code = d && d.code, x = (d && d.detail) || {}, v2 = variante === 2, cacher = !!(d && d.cacher);
     // jamais la valeur juste (D37, recette du 24/11) : le calcul à refaire, et ce qui cloche (signe ou valeur)
     const egalA = (calcul, bon, faux) => "Mais " + calcul + " ne fait pas " + t(faux) + (bon && bon.abs().egal(faux.abs()) ? " : regarde le signe." : ".");
-    const fin = (titre, bon, ou, regle) => ({ code: code || null, titre, bon, ou, regle, suite: "", reflexe: code && CAT[code] ? CAT[code].reflexe : "", variante: v2 ? 2 : 1 });
+    const fin = (titre, bon, ou, regle) => ({ code: code || null, titre, bon, ou, regle, suite: "", reflexe: code && MM.diag ? MM.diag.reflexeDe(code, x) : "", variante: v2 ? 2 : 1 });
     if (x.sorte === "plusieurs") {
       const NAT = { signe: "regarde son signe.", valeur: "la valeur est fausse.", tout: "signe et valeur." };
       const ph = x.fautes.map(f => f.calcul ? "Pour " + t(f.faux) + ", refais " + f.calcul + " : " + NAT[f.nature] : "Le nombre " + t(f.faux) + " : " + NAT[f.nature]);
@@ -293,7 +324,8 @@
       "Mais le signe de " + x.ecrit + " a changé en route.", v2 ? "Entoure chaque signe avant de calculer. Il voyage avec son nombre." : "Chaque nombre garde le signe écrit juste devant lui.");
     if (code === "SIG-REL" && x.sorte === "produit") return fin(CAT["SIG-REL"].nom, "Ta valeur est bonne, sans le signe.",
       egalA(x.calcul, x.bon, x.faux),
-      v2 ? "Compte les signes moins : un nombre pair donne +, un nombre impair donne −." : "Moins par moins donne plus. Moins par plus donne moins.");
+      natureSigne(x) === "parentheses" ? (v2 ? "Écris le signe de chaque parenthèse. Deux signes différents donnent un résultat négatif." : "Calcule d'abord chaque parenthèse, avec son signe. Puis " + (/÷/.test(x.calcul) ? "divise." : "multiplie."))
+        : v2 ? "Compte les signes moins : un nombre pair donne +, un nombre impair donne −." : "Moins par moins donne plus. Moins par plus donne moins.");
     if (code === "SIG-REL" && x.sorte === "parenthese") return fin(CAT["SIG-REL"].nom, "Tu as bien commencé par la parenthèse.",
       egalA(x.calcul, x.bon, x.faux),
       v2 ? "L'ascenseur : pars du premier nombre, puis monte ou descends." : "Le signe du résultat suit le plus grand nombre, sans son signe.");
@@ -308,7 +340,12 @@
   }
 
   /* ---------- lecture et jugement d'une ligne ---------- */
+  /* Une touche de l'app qui n'a pas sa place dans un calcul : on dit quoi écrire, jamais « je ne connais pas ce symbole » (Q36). */
+  const MAL_PLACES = [[/[=≈]/, "egal-en-trop", "Une ligne à la fois : écris seulement le calcul, sans signe =."], [/√/, "racine", "Ici, remplace la racine par sa valeur : un nombre, sans √."],
+    [/;/, "separateur", "Pas de point-virgule ici : écris un seul calcul."], [/[a-wyzA-WYZ]/, "lettre", "Pas de lettre ici : remplace-la par son nombre."]];
   function lire(texte) {
+    const mal = MAL_PLACES.find(m => m[0].test(String(texte == null ? "" : texte)));
+    if (mal) return { ok: false, raison: mal[1], message: mal[2] };
     try {
       const a = E.arbre(texte);
       return { ok: true, ast: a, valeur: valeur(a) };
@@ -373,7 +410,7 @@
     return somme(termes);
   }
 
-  MM.nombres = { num, grp, op, valeur, ecrire, ecrireListe, plats, valeurTerme, FORMES, ORDRE, ETAPES, prochaine, chaine, gaucheADroite,
+  MM.nombres = { estFraction, fractionFinie, auCentieme, centieme, natureSigne, pourquoiProduit, contientParSomme, num, grp, op, valeur, ecrire, ecrireListe, plats, valeurTerme, FORMES, ORDRE, ETAPES, prochaine, chaine, gaucheADroite,
     candidats, reponsesFausses, diagnostiquer, expliquer, lire, juger, evaluerDemarche, substituer, formeAtteinte, sansParentheses };
   if (typeof module !== "undefined" && module.exports) module.exports = MM;
 })(typeof globalThis !== "undefined" ? globalThis : this);

@@ -20,6 +20,16 @@
   }
   const vers = (p, q, d) => { const n = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1; return [p[0] + (q[0] - p[0]) / n * d, p[1] + (q[1] - p[1]) / n * d]; };
 
+  /* L'étiquette de l'angle, sur la bissectrice : la première place où elle ne touche ni l'arc ni un côté, à la taille des lettres du dessin réduit
+     (clavier ouvert, 19 à 22 : la plus grande). Sans place libre (triangle très petit), la moins mauvaise. [w, h] : demi-largeur et hauteur du texte. */
+  function placeAngle(X, R, Y, m, r, [w, h]) {
+    const traits = []; for (const [p, q] of [[X, R], [R, Y], [Y, X]]) for (let i = 0; i <= 60; i++) traits.push([p[0] + (q[0] - p[0]) * i / 60, p[1] + (q[1] - p[1]) * i / 60]);
+    const marge = c => Math.min(...traits.map(q => Math.hypot(Math.max(c[0] - w - q[0], 0, q[0] - c[0] - w), Math.max(c[1] + 6 - h - q[1], 0, q[1] - c[1] - 6))),
+      ...[-1, 0, 1].flatMap(i => [-1, 0, 1].map(j => Math.hypot(c[0] + i * w - X[0], c[1] + 6 - h / 2 + j * h / 2 - X[1]) - r)));      // l'arc : la boîte du texte reste au-delà de son rayon
+    let mieux = null; for (let d = r + 8; d < 100; d++) { const c = vers(X, m, d), g = marge(c); if (g >= 3) return c; if (!mieux || g > mieux.g) mieux = { c, g }; }
+    return mieux.c;
+  }
+
   function svg(fig) {
     const [X, R, Y] = sommets(fig), g = [(X[0] + R[0] + Y[0]) / 3, (X[1] + R[1] + Y[1]) / 3], out = [];
     const c = fig.cotes || {}, [nx, nr, ny] = fig.noms;
@@ -41,9 +51,8 @@
     };
     cote(X, R, c.adj); cote(R, Y, c.opp); cote(X, Y, c.hyp);
     if (fig.angle) {
-      const m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], n = Math.hypot(m[0] - X[0], m[1] - X[1]) || 1, bx = Math.abs(m[0] - X[0]) / n, by = Math.abs(m[1] - X[1]) / n, demi = Math.hypot(a[0] - b[0], a[1] - b[1]) / 2 / n;
-      const bi = vers(X, m, Math.max(r + 7 + 12 * k, (by * (fig.angle === "?" ? 6 : 13) + bx * 6 + 4) / demi));       // assez loin du sommet pour tenir entre les deux côtés
-      txt(bi[0], bi[1] + 5, fig.angle, "middle", fig.angle === "?" ? "q" : "angle"); }
+      const bi = placeAngle(X, R, Y, [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], r, fig.angle === "?" ? [6, 16] : [15, 14]);
+      txt(bi[0], bi[1] + 6, fig.angle, "middle", fig.angle === "?" ? "q" : "angle"); }
     for (const [p, n] of [[X, nx], [R, nr], [Y, ny]]) { const o = vers(p, [2 * p[0] - g[0], 2 * p[1] - g[1]], 14); txt(o[0], o[1] + 5, n, "middle", "s"); }
     out.push("</svg>");
     return out.join("");

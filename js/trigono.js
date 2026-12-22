@@ -72,6 +72,7 @@
       const somme = () => { let n = produit(); while (k() === "+" || k() === "-") { const o = J[i++].k; n = { t: o === "+" ? "add" : "sub", a: n, b: produit() }; } return n; };
       const ast = somme();
       if (i < J.length) throw new Error(k() === ")" ? "Une parenthèse est fermée sans être ouverte." : "Je n'arrive pas à lire cette ligne.");
+      if (noeuds(ast).some(n => n.t === "div" && evaluer(n.b) === 0)) throw new Error("On ne divise jamais par zéro.");          // comme partout ailleurs : lu, pas compté faux (Q48)
       return { ok: true, ast };
     } catch (e) { return { ok: false, message: e.message }; }
   }
@@ -110,13 +111,13 @@
   const NOMF = f => ROLES[FORM[f][0]] + " ÷ " + ROLES[FORM[f][1]];
   const INDICES = {
     role: "Pose le doigt sur l'angle : l'opposé est en face, l'adjacent le touche. L'hypoténuse est en face de l'angle droit.",
-    fn: "Cherche la formule qui contient tes deux côtés : opposé et hypoténuse, adjacent et hypoténuse, ou opposé et adjacent.",
-    calc: "Écris le rapport. Le côté cherché est en haut : on multiplie. Il est en bas : on divise.",
+    fn: "Nomme tes deux côtés. Puis cherche la formule qui contient ces deux-là, et eux seuls.",
+    calc: "Écris le rapport : côté cherché en haut, on multiplie ; en bas, on divise.",
     angle: "Le rapport de deux côtés donne sin, cos ou tan. La touche ⁻¹ remonte à l'angle.",
     res: "Calculatrice en degrés : sin 30 doit donner 0,5. Garde 2 chiffres après la virgule.",
-    pyth: "Pythagore : hypoténuse² = côté² + côté². Finis par la racine.", second: "Repars des données de l'énoncé, avec un autre rapport. Ou prends Pythagore.",
-    aire: "Dans un triangle rectangle, les deux côtés de l'angle droit sont la base et la hauteur.", autre: "Les trois angles font 180°. L'angle droit en prend déjà 90.",
-    valeur: "Écris la formule, puis remplace chaque côté par sa longueur. Une fraction suffit."
+    pyth: "Pythagore : hypoténuse² = côté² + côté². Finis par la racine.", second: "Repars de l'énoncé avec un autre rapport, ou Pythagore.",
+    aire: "La base et la hauteur sont les deux côtés de l'angle droit.", autre: "Les trois angles font 180°. L'angle droit en prend déjà 90.",
+    valeur: "Écris la formule, puis remplace chaque côté par sa longueur."
   };
   const etape = o => Object.assign({ p5: true, trig: true, simple: true, prefixe: "" }, o, { voirPrefixe: !!o.prefixe });
   const C = (exo, r) => exo.cotes[r];                                              // le nom d'un côté : C(exo, "opp") = "BC"
@@ -129,7 +130,7 @@
     if (exo.modele === "choisir") { if (mode === "guide") exo.cherche === "angle" ? roles(exo.k1, exo.k2, "Le 1er côté", "Le 2e côté") : roles(exo.connu, exo.cherche, "Tu connais", "Tu cherches"); choix(); }
     if (exo.modele === "valeurs") {
       if (exo.pyth) { const n = C(exo, "hyp"); aj({ id: "hyc", sorte: "calc", but: "hyp", type: "calcul", nom: "Calcule " + n, prefixe: n + " = ", consigne: "Avec Pythagore : écris le calcul.", indice: INDICES.pyth }); aj({ id: "hy", sorte: "res", de: "hyc", but: "hyp", type: "resultat", nom: "Le résultat", prefixe: n + " = ", consigne: "Le résultat du calcul.", indice: INDICES.pyth }); }
-      for (const f of ["sin", "cos", "tan"]) aj({ id: f, sorte: "valeur", f, type: "valeurTrig", nom: f + " " + X, prefixe: f + " " + X + " = ", consigne: "Une fraction, ou un nombre décimal.", indice: INDICES.valeur });
+      for (const f of ["sin", "cos", "tan"]) aj({ id: f, sorte: "valeur", f, type: "valeurTrig", nom: f + " " + X, prefixe: f + " " + X + " = ", consigne: "Fraction, ou décimal au centième.", indice: INDICES.valeur });
     }
     if (exo.modele === "cote") {
       const n = C(exo, exo.cherche), F0 = fonction(exo.connu, exo.cherche);
@@ -145,8 +146,8 @@
       if (mode === "guide") roles(exo.k1, exo.k2, "Le 1er côté", "Le 2e côté");
       if (mode !== "complet") choix();
       aj({ id: "calc", sorte: "calc", but: "angle", type: "calcul", nom: "Calcule l'angle " + X, prefixe: "∠" + X + " = ", indice: INDICES.angle, consigne: mode === "guide" ? rapportTexte(exo, exo.fn) + ". Remonte à l'angle avec ⁻¹." : "Écris le calcul, avec sin⁻¹, cos⁻¹ ou tan⁻¹." });
-      aj({ id: "res", sorte: "res", de: "calc", but: "angle", type: "resultat", nom: "Le résultat", prefixe: "∠" + X + (exact(exo.A) ? " = " : " ≈ "), consigne: "En degrés, arrondi au centième.", indice: INDICES.res });
-      if (exo.autre) aj({ id: "autre", sorte: "autre", type: "resultat", nom: "L'angle " + exo.noms[2], prefixe: "∠" + exo.noms[2] + " ≈ ", consigne: "Déduis-le de l'angle " + X + ".", indice: INDICES.autre });
+      aj({ id: "res", sorte: "res", de: "calc", but: "angle", type: "resultat", nom: "Le résultat", prefixe: "∠" + X + (exact(exo.A) ? " = " : " ≈ "), consigne: "En degrés, arrondi au centième.", indice: Math.abs(exo.A - 30) < 0.01 ? INDICES.res.replace("sin 30 doit donner 0,5", "tan 45 doit donner 1") : INDICES.res });      // l'angle cherché vaut 30° : ce test donnerait la réponse
+      if (exo.autre) aj({ id: "autre", sorte: "autre", type: "resultat", nom: "L'angle " + exo.noms[2], prefixe: "∠" + exo.noms[2] + " ≈ ", consigne: "Déduis-le de l'angle " + X + ", au centième.", indice: INDICES.autre });
     }
     for (const e of out) e.attendu = attenduTexte(e, s, exo);
     return out;
@@ -252,7 +253,7 @@
     if (e.but === "cote" || e.but === "cote2") {
       const k = exo.connu, c = e.but === "cote" ? exo.cherche : exo.tiers, F0 = fonction(k, c), haut = F0.haut === c, th = exo.angle * RAD, op = haut ? " ÷ " : " × ";
       const ligne = (f, o) => fr(exo.v) + o + f + " " + exo.angle + "°";
-      aj("TRIG-OP", haut ? exo.v / FN[F0.f](th) : exo.v * FN[F0.f](th), "trigOp", ligne(F0.f, op), { f: F0.f });
+      aj("TRIG-OP", haut ? exo.v / FN[F0.f](th) : exo.v * FN[F0.f](th), "trigOp", ligne(F0.f, op), { f: F0.f, cherche: c });
       if (F0.f !== "tan") aj("OPP-ADJ", via(exo, troque(k), troque(c), exo.v), "calcTroque", ligne(F0.f === "sin" ? "cos" : "sin", haut ? " × " : " ÷ "));
       aj(null, FN[F0.f](th) / exo.v, "envers", F0.f + " " + exo.angle + "° ÷ " + fr(exo.v));
       if (e.but === "cote2") { const y = sonY(s, exo); if (k === "hyp") { aj("HYPO", Math.hypot(exo.v, y), "hypPlus", "√(" + fr(exo.v) + "² + " + fr(y) + "²)"); aj("RAC-OUB", exo.v * exo.v - y * y, "racOub", fr(exo.v) + "² − " + fr(y) + "²"); } }
@@ -292,6 +293,8 @@
     return { ok: true, n: evaluer(l.ast), dec: (/[.,](\d+)/.exec(t) || ["", ""])[1].length, ecrit: ecrire(sansGrp(l.ast)) };
   }
   function jugerResultat(e, s, texte, exo) {
+    const m = sansNom(e, texte).split(/[=≈]/);                                        // « 90° − 34,85° = 55,15° », comme dans la démarche modèle (Q39) : le calcul est vrai, on lit son résultat
+    if (m.length === 2) { const c = lire(m[0]), r = lireNombre(e, m[1]); if (c.ok && r.ok && Math.abs(evaluer(c.ast) - r.n) < 0.0051) texte = m[1]; }
     const l = lireNombre(e, texte);
     if (!l.ok) return illisible(l.message);
     // le même message que le nombre soit bon ou non : il ne dit rien de la réponse
@@ -315,6 +318,12 @@
 
   /* sin B = 6/10 : une fraction (simplifiée ou non) ou un décimal. */
   function jugerValeur(e, s, texte, exo) {
+    // « sin R = 12 ÷ 15 = 0,8 », comme dans la démarche modèle (Q39) : chaque écriture est jugée, une seule fausse suffit
+    const morceaux = sansNom(e, texte).split(/[=≈]/);
+    if (morceaux.length === 2 && morceaux.every(m => m.trim())) {
+      const vs = morceaux.map(m => jugerValeur(e, s, m, exo));
+      return vs.find(v => v.statut === "illisible") || vs.find(v => v.statut === "faux") || vs[0];
+    }
     const l = lire(sansNom(e, texte));
     if (!l.ok) return illisible(l.message === SEULEMENT ? "Écris une fraction ou un nombre décimal." : l.message);
     const n = sansGrp(l.ast), frac = n.t === "div" && estNombre(n.a) && estNombre(n.b);
@@ -471,6 +480,7 @@
     if (code === "OPP-ADJ" && ["nommer", "choisir", "valeurs"].includes(exo.modele)) return fin("Vu de l'angle " + exo.noms[0], "opposé : " + c.adj + " ; adjacent : " + c.opp, "opposé : " + c.opp + " ; adjacent : " + c.adj, "troque");
     if (code === "HYPO" && exo.modele === "nommer") return fin("L'angle droit est en " + exo.noms[1], "hypoténuse : " + c.adj, "hypoténuse : " + c.hyp, "hypManquee", { nomme: true });
     if (code === "HYPO" && exo.pyth) { const e = l[0], k = candidatsCalcul(e, s, exo).find(x => x.code === "HYPO"); return fin(exo.enonce, e.prefixe + k.ligne, e.attendu, "hypMoins"); }
+    if ((code === "RAC-SOM" || code === "RAC-OUB") && exo.pyth) { const e = l[0], k = candidatsCalcul(e, s, exo).find(x => x.code === code); return k ? fin(exo.enonce, e.prefixe + k.ligne, e.attendu, k.sorte) : null; }
     const e1 = l.find(e => e.id === "calc"); if (!e1) return null;
     const depart = rapportTexte(exo, exo.fn);
     if (code === "TRIG-OP" || code === "OPP-ADJ") { const k = candidatsCalcul(e1, s, exo).find(x => x.code === code); return k ? fin(code === "TRIG-OP" ? depart : exo.enonce, e1.prefixe + k.ligne, e1.attendu, k.sorte, k.plus) : null; }
@@ -482,7 +492,7 @@
   /* ---------- l'explication du prof : ce qui est juste, l'endroit exact, la règle ; jamais la valeur juste (D50) ---------- */
   function expliquer(d, variante) {
     const CAT = MM.diag.CATALOGUE, x = (d && d.detail) || {}, code = (d && d.code) || null, v2 = variante === 2, nom = CAT[code] ? CAT[code].nom : "";
-    const fin = (titre, bon, ou, regle) => ({ code, titre: code ? nom : titre, bon, ou, regle, suite: "", reflexe: code && CAT[code] ? CAT[code].reflexe : "", variante: v2 ? 2 : 1 });
+    const fin = (titre, bon, ou, regle) => ({ code, titre: code ? nom : titre, bon, ou, regle, suite: "", reflexe: MM.diag.reflexeDe(code, x), variante: v2 ? 2 : 1 });
     const deux = (a, b) => v2 ? b : a;
     switch (x.sorte) {
       case "troque": return fin("", "Ce n'est pas l'hypoténuse, bien vu.", "Mais l'opposé et l'adjacent sont échangés.", deux("Pose le doigt sur l'angle étudié : l'opposé est en face, l'adjacent le touche.", "Un côté qui touche l'angle ne peut pas être en face de lui."));
@@ -493,7 +503,9 @@
       case "calcTroque": return fin("", "Tu as bien vu qu'il y a l'hypoténuse.", "Mais tu as pris la formule de l'autre côté : opposé et adjacent sont échangés.", deux("Pose le doigt sur l'angle : ce côté est-il en face ?", "sin prend le côté d'en face ; cos prend le côté qui touche l'angle."));
       case "angleTroque": return fin("", "Tu as bien pris les deux longueurs, et la touche ⁻¹.", "Mais l'opposé et l'adjacent sont échangés : tu calcules l'autre angle.", deux("Pose le doigt sur l'angle demandé : l'opposé est en face.", "Renomme les deux côtés, vus de l'angle demandé."));
       case "valTroque": return fin("", "Tu as la bonne sorte de rapport.", "Mais l'opposé et l'adjacent sont échangés.", deux("Pose le doigt sur l'angle : l'opposé est en face, l'adjacent le touche.", "Nomme les trois côtés avant d'écrire la fraction."));
-      case "trigOp": return fin("", "Tu as choisi la bonne formule.", "Mais l'opération est inversée quand tu isoles le côté.", deux("Écris le rapport : côté cherché en haut, on multiplie ; en bas, on divise.", "Compare à la figure : ta réponse est-elle plus grande que l'hypoténuse ?"));
+      // la 2e façon de voir dépend du côté cherché : comparer « à l'hypoténuse » n'aide pas quand on la cherche, ni avec tan (Q41)
+      case "trigOp": return fin("", "Tu as choisi la bonne formule.", "Mais l'opération est inversée quand tu isoles le côté.", deux("Écris le rapport : côté cherché en haut, on multiplie ; en bas, on divise.",
+        x.cherche === "hyp" ? "Compare à la figure : l'hypoténuse doit être le plus long côté." : x.f === "tan" ? "Compare à la figure : ton côté est-il le plus long des deux ?" : "Compare à la figure : ta réponse est-elle plus grande que l'hypoténuse ?"));
       case "envers": return fin("La division est à l'envers", "Tu as choisi la bonne formule.", "Mais la longueur et le rapport sont dans le mauvais ordre.", deux("Écris le rapport, puis isole le côté cherché.", "Une longueur ne peut pas être aussi petite : regarde la figure."));
       case "sansTrig": return fin("Il manque sin, cos ou tan", "Tu as bien pris les nombres de l'énoncé.", "Mais un angle ne se multiplie pas à une longueur.", deux("C'est sin, cos ou tan de l'angle qui relie deux côtés.", "Choisis d'abord la formule, puis remplace l'angle dedans."));
       case "moinsUn": return fin("La touche ⁻¹ en trop", "Tu as pensé à la bonne famille de calcul.", "Mais ⁻¹ sert à trouver un angle, et ici tu le connais.", deux("Angle connu : sin, cos ou tan, sans ⁻¹.", "Le ⁻¹ fait le chemin retour : du rapport vers l'angle."));

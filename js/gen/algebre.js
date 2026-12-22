@@ -93,8 +93,9 @@
     for (const f of formes) {
       const l = E.ecrireCote(lignes[f]);
       if (l === der) continue;
-      etapes.push({ id: f, nom: T.ETAPES[f].nom, forme: f, consigne: T.ETAPES[f].consigne, indice: T.ETAPES[f].indice, attendu: l });
-      corrige.push({ id: f, nom: T.ETAPES[f].nom, ligne: l, pourquoi: T.ETAPES[f].pourquoi });
+      const texte = Object.assign({}, T.ETAPES[f], f === "reduit" ? T.REDUIRE_EXPRESSION : null);
+      etapes.push({ id: f, nom: texte.nom, forme: f, consigne: texte.consigne, indice: texte.indice, attendu: l });
+      corrige.push({ id: f, nom: texte.nom, ligne: l, pourquoi: texte.pourquoi });
       der = l;
     }
     if (!etapes.length) return null;

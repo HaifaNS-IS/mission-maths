@@ -121,6 +121,8 @@
   const estLecon = s => /^lecon\d?$/.test(s || "");
   const lecons = id => ordre(id).filter(estLecon).map(s => CONTENU[id] && CONTENU[id][s]).filter(Boolean);
   const sectionDeLecon = (id, pack) => ordre(id).find(s => estLecon(s) && CONTENU[id] && CONTENU[id][s] === pack) || "lecon";
+  /* Le nom d'une section, comme sur l'accueil : la révision G1 à G6 dit « Avec aide » et « Sans aide ». */
+  const nomSection = (id, s) => /^G\d$/.test(id) ? { methode: "La méthode", guide: "Avec aide", seul: "Sans aide" }[s] || NOMS[s] : NOMS[s];
   const NOMS = { diagnostic: "Test diagnostic", lecon: "Leçon", lecon2: "Leçon 2", lecon3: "Leçon 3", guide: "Série guidée", guide2: "Série guidée 2", guide3: "Série guidée 3", semi: "Série semi-guidée", seul: "Série seul", examen: "Examen de palier",
     remedLecon: "Mini-leçon ciblée", remed: "Série de remédiation" };
   const PARADES = {
@@ -136,6 +138,8 @@
     "DELTA-SQ": "b négatif : des parenthèses avant le carré, et −b change de signe.",
     "SOL-NB": "Avant la suite, dis à voix haute le signe de Δ.",
     "RAC-SQ": "Racine : cherche le nombre qui, fois lui-même, redonne Δ.",
+    "AXE-INV": "Dis-toi : axe des ordonnées, x = 0 ; axe des abscisses, y = 0.",
+    "PENTE-ORD": "Choisis un point : il passe en premier, en haut et en bas.",
     "XY-INV": "Pose le doigt sur l'axe horizontal d'abord : c'est x.",
     "M-MX": "Entoure le nombre collé au x, puis écris-le sans le x.",
     "B-SIG": "Entoure le nombre seul avec le signe juste devant.",
@@ -152,8 +156,10 @@
   };
 
   /* La parade d'un code dans un palier où la formule ne commence pas par √. */
-  const PARADES_PALIER = { P12: { "RAC-OUB": "Pythagore donne un carré : finis toujours par la racine." } };
-  const parade = (id, code) => (PARADES_PALIER[id] && PARADES_PALIER[id][code]) || PARADES[code];
+  const FIN_PYTH = "Pythagore donne un carré : finis toujours par la racine.";
+  const PARADES_PALIER = { P12: { "RAC-OUB": FIN_PYTH }, P13: { "RAC-OUB": FIN_PYTH }, P5: { "PRIO": "Mets tout le haut entre parenthèses avant de diviser." },
+    B2: { "RAC-SQ": "Cherche le nombre qui, fois lui-même, redonne le nombre sous √.", "RAC-OUB": "Un √ dans l'énoncé : finis toujours par la racine.", "DELTA-SQ": "Un négatif au carré : des parenthèses, et le résultat est positif." } };
+  const parade = (id, code) => (PARADES_PALIER[id] && PARADES_PALIER[id][code]) || PARADES[code] || (MM.diag.CATALOGUE[code] || {}).reflexe;
 
   /* ---------- état d'un palier (champs ajoutés au lot 2) ---------- */
   function completerPalier(p, id) {
@@ -181,6 +187,17 @@
     const r = l.find(x => !x.fait && x.ouvert && x.id !== "examen");
     if (r) return r.id;
     return examenOuvert(p, id) ? "examen" : null;
+  }
+
+  /* Au bilan (Q24) : la suite du palier qu'il vient de travailler ; s'il est fini, la fiche de révision suivante (G), ou le palier en cours. → { palier, section } ou null. */
+  function suiteApres(id, paliers, courant) {
+    const resteG = g => ["guide", "seul"].find(s => !(paliers[g] && paliers[g].fait && paliers[g].fait[s]));
+    if (/^G\d$/.test(id)) {
+      const l = REVISION.filter(g => !g.trigo).map(g => g.id), g = resteG(id) ? id : l.slice(l.indexOf(id) + 1).find(resteG);
+      if (g) return { palier: g, section: resteG(g) };
+    } else { const s = CONTENU[id] && paliers[id] ? sectionSuivante(id, paliers[id]) : null; if (s) return { palier: id, section: s }; }
+    const s = courant ? sectionSuivante(courant, paliers[courant]) : null;
+    return s ? { palier: courant, section: s } : null;
   }
 
   /* ---------- examen ---------- */
@@ -229,11 +246,17 @@
     for (let g = 1; g <= 8; g++) { try { const e = MM.gen.creer(spec.gen, spec.niveau, g); if (e.erreurs[code] && e.erreurs[code].length) n++; } catch (x) { /* graine sans tirage */ } }
     return n >= 4;
   }
+  /* Un exercice où il y a vraiment un calcul à faire : une « erreur de calcul » ne se travaille pas sur « quel côté est l'hypoténuse ? » (Q32). */
+  function faitCalculer(spec) {
+    try { const e = MM.gen.creer(spec.gen, spec.niveau, 1); return e.type !== "affine" && e.etapes.some(x => !["choix", "coefs"].includes(x.type)); } catch (x) { return false; }
+  }
+  const avecMoins = spec => { let n = 0; for (let g = 1; g <= 8; g++) { try { if (/−/.test(MM.gen.creer(spec.gen, spec.niveau, g).enonce)) n++; } catch (x) { /* graine sans tirage */ } } return n >= 4; };
   function specsRemediation(id, codes) {
     const c = CONTENU[id], vus = new Set(), base = [];
     for (const sp of c.examen.concat(c.guide)) { const k = sp.gen + sp.niveau; if (!vus.has(k)) { vus.add(k); base.push(sp); } }
-    let ok = base.filter(sp => (codes || []).some(code => code !== "CALC" && peutProduire(sp, code)));
-    if (!ok.length) ok = c.guide.slice();
+    let ok = base.filter(sp => (codes || []).some(code => code && code !== "CALC" && peutProduire(sp, code)));
+    if ((codes || []).includes("SIG-REL") && ok.some(avecMoins)) ok = ok.filter(avecMoins);          // un signe à surveiller : au moins un moins dans l'énoncé
+    if (!ok.length) { const l = c.guide.filter(faitCalculer), l2 = new Set(l.map(sp => sp.gen + sp.niveau)).size > 1 ? l : base.filter(faitCalculer); ok = l2.length ? l2 : c.guide.slice(); }
     const out = [];
     for (let i = 0; out.length < 4; i++) out.push(s(ok[i % ok.length].gen, ok[i % ok.length].niveau));
     return out;
@@ -243,16 +266,17 @@
     const cat = MM.diag.CATALOGUE[code] || null;
     const specs = specsRemediation(id, [code]);
     const avecPiege = !!(cat && code !== "CALC");
+    let reflexe = cat ? cat.reflexe : "Une étape à la fois, en vérifiant chaque ligne.";      // puis celui du piège trouvé : l'idée, le piège et la fiche disent la même chose (Q16, Q32)
     const pack = ex => ({ pack_id: "LECO-R00-A", palier: id, lecon: {
-      id: "remed-" + (code || "aucun"), titre: cat ? "Mini-leçon : " + cat.nom.toLowerCase() : "Mini-leçon : reprendre pas à pas",
-      duree_min: 3, idee: cat ? cat.reflexe : "Une étape à la fois, en vérifiant chaque ligne.",
+      id: "remed-" + (code || "aucun"), titre: cat ? "Mini-leçon : " + MM.outils.minuscule(cat.nom) : "Mini-leçon : reprendre pas à pas",
+      duree_min: 3, idee: reflexe,
       exemple: ex, piege: avecPiege ? { code, parade: parade(id, code) } : null, a_toi: [],
-      fiche: { id: "F-" + (code || "PAS"), texte: cat ? cat.reflexe : "Une étape à la fois, en vérifiant chaque ligne." } } });
+      fiche: { id: "F-" + (code || "PAS"), texte: reflexe } } });
     let exemple = null;
     for (const sp of specs) {
       for (let g = 1; g <= 40 && !exemple; g++) {
         const ex = { gen: sp.gen, niveau: sp.niveau, graine: g };
-        try { MM.lecon.preparer(pack(ex)); exemple = ex; } catch (x) { /* piège absent sur cette graine */ }
+        try { const l = MM.lecon.preparer(pack(ex)); if (!avecPiege && specs.length > 1 && l.exemple.lignes.length < 2 && sp !== specs[specs.length - 1]) break; exemple = ex; if (l.piege) reflexe = l.piege.explication.reflexe || reflexe; } catch (x) { /* piège absent sur cette graine */ }
       }
       if (exemple) break;
     }
@@ -262,7 +286,7 @@
     return sans;
   }
 
-  MM.parcours = { CONTENU, REVISION, LIVRES, LECONS_SEULES, BASES_LIVREES, estBase, estLibre, ordre, series, estLecon, lecons, sectionDeLecon, lienBases, OUVERT_JUSQUA, leconOuverte, ouvertDoffice, SECTIONS, NOMS, PARADES, completerPalier, sections, sectionSuivante, examenOuvert, codesDominants,
+  MM.parcours = { suiteApres, nomSection, CONTENU, REVISION, LIVRES, LECONS_SEULES, BASES_LIVREES, estBase, estLibre, ordre, series, estLecon, lecons, sectionDeLecon, lienBases, OUVERT_JUSQUA, leconOuverte, ouvertDoffice, SECTIONS, NOMS, PARADES, completerPalier, sections, sectionSuivante, examenOuvert, codesDominants,
     apresExamenPalier, apresDiagnostic, specsRemediation, packRemediation };
   if (typeof module !== "undefined" && module.exports) module.exports = MM;
 })(typeof globalThis !== "undefined" ? globalThis : this);

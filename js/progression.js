@@ -88,6 +88,35 @@
     return ordre.find(s => !(fait && fait[s])) || null;
   }
 
-  MM.progression = { PALIERS, BASES, LIBRES, estBase, estLibre, STATUTS, PARCOURS, NOMS_PARCOURS, SEUIL, etatInitial, reussi, pourcent, apresExamen, apresRevision, palierActuel, sectionSuivante };
+  /* ---------- deux appareils (Q9) : seuls les champs qui changent partent dans la base ---------- */
+  const JS = v => JSON.stringify(v === undefined ? null : v);
+  /* Ce qui change entre deux états des paliers : { P12: { fait: { lecon: true } } }. Écrire l'état entier effaçait ce qu'un autre appareil venait de valider. */
+  function changements(avant, apres) {
+    const o = {};
+    for (const id of Object.keys(apres)) {
+      const a = (avant && avant[id]) || {}, b = apres[id], c = {};
+      for (const k of Object.keys(b)) {
+        if (k === "fait") { const f = {}; for (const s of Object.keys(b.fait || {})) if (JS((a.fait || {})[s]) !== JS(b.fait[s])) f[s] = b.fait[s]; if (Object.keys(f).length) c.fait = f; }
+        else if (JS(a[k]) !== JS(b[k])) c[k] = b[k];
+      }
+      if (Object.keys(c).length) o[id] = c;
+    }
+    return o;
+  }
+  /* Une écriture restée en attente hors ligne ne fait jamais reculer un palier : validé reste validé, le meilleur examen reste le meilleur. */
+  function sansRecul(distant, chg) {
+    const o = {};
+    for (const id of Object.keys(chg || {})) {
+      const d = (distant && distant[id]) || {}, c = Object.assign({}, chg[id]);
+      if (d.statut === "valide" && c.statut && c.statut !== "a_consolider") delete c.statut;
+      if (d.statut === "valide" && c.remediation) delete c.remediation;
+      for (const k of ["meilleurExamen", "examens"]) if (c[k] != null && d[k] != null && d[k] >= c[k]) delete c[k];
+      if (d.valideLe && c.valideLe) delete c.valideLe;
+      if (Object.keys(c).length) o[id] = c;
+    }
+    return o;
+  }
+
+  MM.progression = { changements, sansRecul, PALIERS, BASES, LIBRES, estBase, estLibre, STATUTS, PARCOURS, NOMS_PARCOURS, SEUIL, etatInitial, reussi, pourcent, apresExamen, apresRevision, palierActuel, sectionSuivante };
   if (typeof module !== "undefined" && module.exports) module.exports = MM;
 })(typeof globalThis !== "undefined" ? globalThis : this);

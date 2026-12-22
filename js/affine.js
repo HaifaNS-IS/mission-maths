@@ -22,24 +22,30 @@
   /* ---------- les sortes d'étapes ---------- */
   const SORTES = {
     abscisse: { type: "valeur", prefixe: "x = ", consigne: "Descends du point jusqu'à l'axe horizontal : lis x.",
-      indice: "L'axe horizontal, c'est l'axe des x : la rue. Compte les carreaux depuis O." },
+      indice: "Compte depuis O, sur l'axe horizontal. À gauche : négatif." },
     ordonnee: { type: "valeur", prefixe: "y = ", consigne: "Va du point jusqu'à l'axe vertical : lis y.",
-      indice: "L'axe vertical, c'est l'axe des y : l'étage. Sous O, c'est négatif." },
-    point: { type: "point", prefixe: "", consigne: "Écris le point : son nom, puis (x, y).", indice: "x d'abord : la rue, puis l'étage." },
+      indice: "Compte depuis O, sur l'axe vertical. En dessous : négatif." },
+    // le nom du point est affiché devant la case (Q22) : il écrit seulement (x, y) ; s'il tape le nom, il est accepté
+    point: { type: "point", prefixe: "", consigne: "Écris ses coordonnées : (x, y).", indice: "x d'abord : la rue, puis l'étage." },
     placer: { type: "placer", prefixe: "", consigne: "Touche le repère à l'endroit du point, puis valide.",
-      indice: "Depuis O : avance de x (vers la gauche s'il est négatif), puis monte de y (descends s'il est négatif)." },
+      indice: "Pars de O. x négatif : va à gauche. Puis y négatif : descends." },
     reecrire: { type: "droite", prefixe: "", consigne: "Réécris l'équation sous la forme y = mx + b : le terme en x d'abord.",
       indice: "Garde chaque terme avec son signe : seul l'ordre change." },
-    m: { type: "valeur", prefixe: "m = ", consigne: "m est le nombre devant x, avec son signe.", indice: "Pas de x dans l'équation : la droite est plate. Un x seul cache un 1." },
-    b: { type: "valeur", prefixe: "b = ", consigne: "b est le nombre seul, avec son signe.", indice: "Pas de nombre seul : b vaut 0." },
+    m: { type: "valeur", prefixe: "m = ", consigne: "m est le nombre devant x, avec son signe.", indice: "Entoure le nombre collé au x, avec le signe juste devant." },
+    b: { type: "valeur", prefixe: "b = ", consigne: "b est le nombre seul, avec son signe.", indice: "Entoure le nombre sans x, avec le signe juste devant." },
     oy: { type: "point", prefixe: "", consigne: "Le point où la droite coupe l'axe des ordonnées.", indice: "Sur l'axe des ordonnées, x = 0 : le point est (0, b)." },
     variation: { type: "choix", prefixe: "", choix: VARIATIONS, consigne: "Croissante, décroissante ou constante ?",
-      indice: "Regarde le signe de m : positif, la rampe monte ; négatif, elle descend ; 0, elle est plate." },
+      indice: "Regarde le signe de m. Positif : la rampe monte. Négatif : elle descend. 0 : elle est plate." },
     equation: { type: "droite", prefixe: "", consigne: "Écris l'équation : remplace m et b dans y = mx + b.", indice: "m devant x, b tout seul, chacun avec son signe." },
     t1: { type: "placer", prefixe: "", consigne: "Place le point de départ, sur l'axe des ordonnées.", indice: "Le départ est (0, b) : sur l'axe vertical, à la hauteur b." },
     t2: { type: "placer", prefixe: "", consigne: "Avance de 1 vers la droite, monte de m : place un 2e point.", indice: "m positif : on monte. m négatif : on descend. Un carreau vers la droite à chaque fois." }
   };
   const etape = spec => Object.assign({ p5: true, aff: true, simple: true }, SORTES[spec.sorte], spec, { voirPrefixe: !!(SORTES[spec.sorte].prefixe || spec.prefixe) });
+  /* L'indice suit l'équation de l'énoncé, sans jamais donner la valeur (Q17, D50) : « pas de nombre seul : b vaut 0 » s'affichait devant y = 8x + 9, et donnait la réponse devant y = 3x. */
+  const INDICES = {
+    m: { bmx: "Cherche le x : m est collé à lui, même à la fin de l'équation.", cst: "Y a-t-il un x dans l'équation ? Sans x, la droite est plate.", un: "Un x tout seul cache un nombre devant lui : lequel ?" },
+    b: { cst: "Le seul nombre de l'équation n'est pas collé à un x.", mx: "Y a-t-il un nombre seul ? Pense à ce qui ne change rien quand on l'ajoute." }
+  };
 
   /* ---------- l'état : SES valeurs ---------- */
   const clone = o => JSON.parse(JSON.stringify(o));
@@ -52,10 +58,10 @@
   function plan(exo, mode) {
     const g = mode === "guide";
     switch (exo.modele) {
-      case "lire": return (g ? [{ id: "x", sorte: "abscisse", nom: "L'abscisse de " + exo.nom }, { id: "y", sorte: "ordonnee", nom: "L'ordonnée de " + exo.nom }] : []).concat([{ id: "pt", sorte: "point", nom: "Le point " + exo.nom }]);
+      case "lire": return (g ? [{ id: "x", sorte: "abscisse", nom: "L'abscisse de " + exo.nom }, { id: "y", sorte: "ordonnee", nom: "L'ordonnée de " + exo.nom }] : []).concat([{ id: "pt", sorte: "point", nom: "Le point " + exo.nom, prefixe: exo.nom }]);
       case "placer": return [{ id: "pl", sorte: "placer", nom: "Place " + exo.nom }];
       case "ligne": return (g && exo.forme === "bmx" ? [{ id: "eq0", sorte: "reecrire", nom: "Réécris l'équation" }] : [])
-        .concat([{ id: "m", sorte: "m", nom: "La pente m" }, { id: "b", sorte: "b", nom: "L'ordonnée à l'origine b" }, { id: "oy", sorte: "oy", nom: "Sur l'axe des ordonnées" }, { id: "var", sorte: "variation", nom: "Sens de variation" }]);
+        .concat([Object.assign({ id: "m", sorte: "m", nom: "La pente m" }, INDICES.m[exo.forme] ? { indice: INDICES.m[exo.forme] } : null), Object.assign({ id: "b", sorte: "b", nom: "L'ordonnée à l'origine b" }, INDICES.b[exo.forme] ? { indice: INDICES.b[exo.forme] } : null), { id: "oy", sorte: "oy", nom: "Sur l'axe des ordonnées" }, { id: "var", sorte: "variation", nom: "Sens de variation" }]);
       case "eqmb": return [{ id: "eq", sorte: "equation", nom: "L'équation" }, { id: "oy", sorte: "oy", nom: "Sur l'axe des ordonnées" }, { id: "var", sorte: "variation", nom: "Sens de variation" }];
       case "tracer": return [{ id: "t1", sorte: "t1", nom: "Le point de départ" }, { id: "t2", sorte: "t2", nom: "Un 2e point" }];
     }
@@ -101,8 +107,8 @@
     let t = normal(texte), nom = null;
     const non = message => ({ ok: false, message });
     if (!t) return non("Écris le point : (x, y).");
-    const m = /^([A-Za-z])\(/.exec(t);
-    if (m) { nom = m[1].toUpperCase(); t = t.slice(1); }
+    const m = /^([A-Za-z])=?\(/.exec(t);
+    if (m) { nom = m[1].toUpperCase(); t = t.slice(m[0].length - 1); }
     else if (/^[A-Za-z]/.test(t)) return non("Écris le point avec ses deux nombres : (x, y).");
     if (t.startsWith("(")) { if (!t.endsWith(")")) return non("Ferme la parenthèse du point."); t = t.slice(1, -1); }
     let parts;
@@ -123,6 +129,7 @@
     let t = normal(texte);
     const nom = (e.prefixe || "").replace(/\s|=/g, "");
     if (nom && t.toLowerCase().startsWith(nom.toLowerCase() + "=")) t = t.slice(nom.length + 1);
+    t = t.replace(/^=/, "");
     if (!t) return { ok: false, message: "Écris un nombre." };
     const avecX = /^([+−]?)([0-9,./]*)x$/.exec(t);
     if (avecX) {
@@ -196,14 +203,14 @@
   function jugerPoint(e, s, texte, exo) {
     const p = lirePoint(texte);
     if (!p.ok) return illisible(e.type === "placer" ? "Touche le repère pour placer le point." : p.message);
-    const nom = e.id === "pt" ? exo.nom : "", ecrit = pointTexte(nom, p.x, p.y), o = { ecrit, valeur: cleP(p.x, p.y), point: [p.x.cle(), p.y.cle()] };
+    const ecrit = pointTexte("", p.x, p.y), o = { ecrit, valeur: cleP(p.x, p.y), point: [p.x.cle(), p.y.cle()] };
     if (e.id === "t2") return jugerT2(e, s, p, o, exo);
     const [a, b] = attendu(e, s, exo), vrai = attendu(e, etatInitial(), exo);
     o.attendu = attenduTexte(e, s, exo);
     // juste à partir de SA ligne, ou juste tout court (une seule erreur n'est jamais comptée deux fois)
     if ((p.x.egal(a) && p.y.egal(b)) || (p.x.egal(vrai[0]) && p.y.egal(vrai[1]))) return verdict(e, "juste", o);
     const k = candidatsPoint(e, a, b, exo).find(c => c.x.egal(p.x) && c.y.egal(p.y));
-    const precision = o.attendu + " attendu, pas " + ecrit;
+    const precision = o.attendu + " attendu, pas " + (e.prefixe || "") + ecrit;
     if (k) return faux(e, o, k.code, k.detail, precision);
     const d = p.x.moins(a).abs().plus(p.y.moins(b).abs());
     return faux(e, o, null, { sorte: d.egal(1) ? "decale" : "pointAutre", ou: e.id }, precision);
@@ -399,7 +406,7 @@
       if (forme === "bmx" && (m.estNul() || b.estNul())) return null;
       Object.assign(exo, { m: m.cle(), b: b.cle(), forme, modeleMB: { m: m.cle(), b: b.cle(), forme },
         illustration: m.estEntier() && b.abs().cmp(6) <= 0 ? { points: [{ nom: "", x: 0, y: Number(b.cle()) }], droites: [{ m: Number(m.cle()), b: Number(b.cle()) }] } : null });
-      if (md.sorte === "ligne") Object.assign(exo, { consigne: "Pour cette droite, donne m, b, le point sur l'axe des ordonnées et le sens de variation.", enonce: enonceLigne(forme, m, b), formules: "y = mx + b" });
+      if (md.sorte === "ligne") Object.assign(exo, { consigne: "Pour cette droite, donne m et b. Puis le point sur l'axe des ordonnées et le sens de variation.", enonce: enonceLigne(forme, m, b), formules: "y = mx + b" });
       else if (md.sorte === "eqmb") Object.assign(exo, { consigne: "La droite a pour pente m et pour ordonnée à l'origine b. Écris son équation, puis complète.", enonce: "m = " + ecr(m) + " et b = " + ecr(b), formules: "y = mx + b" });
       else {
         if (!m.estEntier() || m.estNul() || !b.estEntier() || b.abs().cmp(6) > 0 || b.plus(m).abs().cmp(6) > 0) return null;
@@ -424,6 +431,10 @@
       const [x, y] = exo.pt.map(F); if (x.egal(y)) return null;
       return fin("x = " + ecr(x) + " et y = " + ecr(y), pointTexte(exo.nom, y, x), pointTexte(exo.nom, x, y), { sorte: "xyInv", ou: "pt" });
     }
+    if (code === "AXE-INV" && (exo.modele === "ligne" || exo.modele === "eqmb")) {                       // le point pris sur l'autre axe : (−b/m, 0) au lieu de (0, b)
+      const m = F(exo.m), b = F(exo.b); if (m.estNul() || b.estNul() || !b.sur(m).estEntier()) return null;
+      return fin(exo.enonce, pointTexte("", b.oppose().sur(m), 0), pointTexte("", 0, b), { sorte: "axeInv", axe: "y" });
+    }
     if (code === "XY-INV" && (exo.modele === "ligne" || exo.modele === "eqmb")) {
       const b = F(exo.b); if (b.estNul()) return null;
       return fin(exo.enonce, pointTexte("", b, 0), pointTexte("", 0, b), { sorte: "xyInv", ou: "oy" });
@@ -440,25 +451,25 @@
   /* ---------- l'explication du prof : ce qui est juste, l'endroit exact, la règle ; jamais la valeur juste (D50) ---------- */
   function expliquer(d, variante) {
     const CAT = MM.diag.CATALOGUE, x = (d && d.detail) || {}, code = (d && d.code) || null, v2 = variante === 2;
-    const fin = (titre, bon, ou, regle, suite) => ({ code, titre, bon, ou, regle, suite: suite || "", reflexe: code && CAT[code] ? CAT[code].reflexe : "", variante: v2 ? 2 : 1 });
+    const fin = (titre, bon, ou, regle, suite) => ({ code, titre, bon, ou, regle, suite: suite || "", reflexe: MM.diag.reflexeDe(code, x), variante: v2 ? 2 : 1 });
     const nom = c => (CAT[c] && CAT[c].nom) || "Erreur";
     switch (x.sorte) {
       case "xyInv":
-        if (x.ou === "x") return fin(nom("XY-INV"), "Tu as bien lu un nombre du point.", "Mais celui-ci se lit sur l'axe vertical : c'est l'ordonnée, pas l'abscisse.", v2 ? "L'abscisse se lit en descendant jusqu'à l'axe horizontal." : "x se lit sur l'axe horizontal : la rue.");
-        if (x.ou === "y") return fin(nom("XY-INV"), "Tu as bien lu un nombre du point.", "Mais celui-ci se lit sur l'axe horizontal : c'est l'abscisse, pas l'ordonnée.", v2 ? "L'ordonnée se lit en allant jusqu'à l'axe vertical." : "y se lit sur l'axe vertical : l'étage.");
+        if (x.ou === "x") return fin(nom("XY-INV"), "Tu as bien lu.", "Mais ce nombre est sur l'axe vertical : c'est y, pas x.", v2 ? "L'abscisse se lit en descendant jusqu'à l'axe horizontal." : "x se lit sur l'axe horizontal : la rue.");
+        if (x.ou === "y") return fin(nom("XY-INV"), "Tu as bien lu.", "Mais ce nombre est sur l'axe horizontal : c'est x, pas y.", v2 ? "L'ordonnée se lit en allant jusqu'à l'axe vertical." : "y se lit sur l'axe vertical : l'étage.");
         if (x.ou === "oy" || x.ou === "t1") return fin(nom("XY-INV"), "Tu as les bons nombres.", "Mais sur l'axe des ordonnées, c'est x qui vaut 0 : il s'écrit en premier.", v2 ? "Un point de l'axe vertical : rue 0, puis l'étage." : "x d'abord, puis y : (0, …).");
-        return fin(nom("XY-INV"), "Tu as les bons nombres.", "Mais ils sont dans le désordre : x vient en premier.", v2 ? "L'abscisse se lit sur l'axe horizontal, l'ordonnée sur l'axe vertical." : "x d'abord : la rue, puis l'étage.");
+        return fin(nom("XY-INV"), "Tu as les bons nombres.", "Mais x vient en premier.", v2 ? "x se lit sur l'axe horizontal, y sur l'axe vertical." : "x d'abord : la rue, puis l'étage.");
       case "axeInv": return fin(nom("AXE-INV"), "Tu es sur la bonne droite.", "Mais sur l'axe des ordonnées, c'est x qui vaut 0.", v2 ? "L'axe des ordonnées est l'axe vertical : tous ses points ont x = 0." : "Remplace x par 0 : le point est sur l'axe vertical.");
       case "axeInvT": return fin("Le mauvais axe", "Tu as bien cherché un point de la droite.", "Mais le départ est sur l'axe vertical, celui des ordonnées.", v2 ? "Sur l'axe des ordonnées, x vaut 0 : la hauteur, c'est b." : "Le point de départ a x = 0.");
       case "signeX": return fin("Le signe de x", "Tu as compté le bon nombre de carreaux.", x.a > 0 ? "Mais le point est à droite de O : x est positif." : "Mais le point est à gauche de O : x est négatif.", v2 ? "À droite de O : x positif. À gauche : x négatif." : "Le côté de O donne le signe de x.");
       case "signeY": return fin("Le signe de y", "Tu as compté le bon nombre de carreaux.", x.b > 0 ? "Mais le point est au-dessus de O : y est positif." : "Mais le point est sous O : y est négatif.", v2 ? "Au-dessus de O : y positif. En dessous : y négatif." : "Le haut ou le bas donne le signe de y.");
       case "deuxSignes": return fin("Les deux signes", "Tu as compté les bons carreaux.", "Mais les deux signes sont à l'envers.", v2 ? "À gauche ou en bas de O : négatif. À droite ou en haut : positif." : "Regarde de quel côté de O est le point, en largeur puis en hauteur.");
       case "decale": return fin("Un carreau de décalage", "Tu es tout près.", "Mais le point est à un carreau du bon endroit.", v2 ? "Pose le doigt sur O, puis avance carreau par carreau." : "Compte les carreaux depuis O, sans compter O.");
-      case "pointAutre": return fin("Le point ne tient pas", "Tu as écrit un point.", "Mais ce n'est pas le bon endroit.", v2 ? "Pars de O : d'abord x sur l'axe horizontal, puis y vers le haut ou le bas." : "x d'abord : la rue, puis l'étage.");
+      case "pointAutre": return fin("Le point ne tient pas", x.ou === "pl" || x.ou === "t1" ? "Tu as placé un point." : "Tu as écrit un point.", "Mais ce n'est pas le bon endroit.", v2 ? "Pars de O : d'abord x à l'horizontale, puis y à la verticale." : "x d'abord : la rue, puis l'étage.");
       case "mMx": return fin(nom("M-MX"), "Tu as trouvé le bon morceau de l'équation.", "Mais m est un nombre : le x n'en fait pas partie.", v2 ? "Dans y = mx + b, m multiplie x : on écrit m sans le x." : "m est le nombre devant x, sans le x.");
       case "bSig": return fin(nom("B-SIG"), "Tu as trouvé le nombre seul.", "Mais tu as perdu son signe.", v2 ? "Le signe juste devant le nombre fait partie de b." : "b garde son signe.");
       case "signeB": return fin("Le signe de b", "Tu as trouvé le nombre seul.", "Mais son signe a changé en route.", v2 ? "Le signe juste devant le nombre fait partie de b." : "b garde son signe.");
-      case "ordInv": return fin(nom("ORD-INV"), "Tu as bien lu les nombres de l'équation.", x.ou === "b" ? "Mais b est le nombre seul, pas le nombre devant x." : "Mais ici, le terme en x est à la fin : m n'est pas le premier nombre.",
+      case "ordInv": return fin(nom("ORD-INV"), "Tu as bien lu les nombres de l'équation.", x.ou === "b" ? "Mais b est le nombre seul, pas le nombre devant x." : "Mais ici, le terme en x est à la fin, et m avec lui.",
         v2 ? "m est collé au x, où qu'il soit ; b est le nombre seul." : "Réécris d'abord l'équation sous la forme y = mx + b.");
       case "mZero": return fin(nom("M-ZERO"), "Tu as bien lu le nombre de l'équation.", "Mais il n'y a pas de x : ce nombre, c'est b.", v2 ? "Quel nombre devant x fait disparaître le x ?" : "Une droite sans x est plate : sa pente ne monte ni ne descend.");
       case "unCache": return fin("Le 1 caché", "Tu as bien cherché le nombre devant x.", "Mais un x seul n'est pas « 0 fois x ».", v2 ? "Remplace x par 2 : x seul vaut 2. Quel nombre, fois 2, donne 2 ?" : "Un x tout seul cache un nombre devant lui : cherche-le.");
@@ -467,9 +478,9 @@
       case "bEtM": return fin("m et b mélangés", "Tu as bien lu le nombre de l'équation.", "Mais ce nombre est collé au x : c'est m, pas b.", v2 ? "Pas de nombre seul dans l'équation : que vaut b ?" : "b est le nombre seul ; ici, il n'y en a pas.");
       case "valeurAutre": return fin("Ce nombre ne tient pas", "Tu es sur la bonne étape.", x.ou === "x" || x.ou === "y" ? "Mais ce n'est pas le bon nombre de carreaux." : "Mais ce nombre n'est pas dans l'équation à cette place.",
         x.ou === "x" || x.ou === "y" ? (v2 ? "Compte les carreaux depuis O, un par un." : "Pars de O et compte les carreaux.") : (v2 ? "Réécris l'équation sous la forme y = mx + b, puis lis." : "m est devant x, b est seul, chacun avec son signe."));
-      case "varB": return fin("Le sens de variation", "Tu as bien pensé au sens de la droite.", "Mais c'est le signe de m qui décide, pas celui de b.", v2 ? "Avance de 1 vers la droite : la droite monte de m. Si m est négatif, elle descend." : "Regarde le signe de m : positif, la rampe monte ; négatif, elle descend ; 0, elle est plate.");
+      case "varB": return fin("Le sens de variation", "Tu as bien pensé au sens de la droite.", "Mais c'est le signe de m qui décide, pas celui de b.", v2 ? "Avance de 1 vers la droite : la droite monte de m. Si m est négatif, elle descend." : "Regarde le signe de m. Positif : la rampe monte. Négatif : elle descend. 0 : elle est plate.");
       case "varZero": return fin("Le sens de variation", "Tu as bien pensé au sens de la droite.", "Mais regarde la valeur de m.", v2 ? "Une droite de pente nulle reste toujours à la même hauteur." : "Le signe de m décide : positif, négatif ou nul.");
-      case "variation": return fin("Le sens de variation", "Tu as bien pensé au sens de la droite.", "Mais le sens dépend du signe de m.", v2 ? "Imagine une rampe de skate : m positif, elle monte vers la droite." : "Regarde le signe de m : positif, la rampe monte ; négatif, elle descend ; 0, elle est plate.");
+      case "variation": return fin("Le sens de variation", "Tu as bien pensé au sens de la droite.", "Mais le sens dépend du signe de m.", v2 ? "Imagine une rampe de skate : m positif, elle monte vers la droite." : "Regarde le signe de m. Positif : la rampe monte. Négatif : elle descend. 0 : elle est plate.");
       case "echangeMB": return fin("m et b échangés", "Tu as écrit une équation de droite.", "Mais m va devant x, et b reste seul.", v2 ? "Dans y = mx + b, m est collé au x." : "Remplace m devant x, puis b à la fin.");
       case "remplaceEq": return fin("Le remplacement ne tient pas", "Tu as écrit une équation de droite.", "Mais elle ne suit pas y = mx + b avec ces nombres.", v2 ? "Écris y = mx + b, puis remplace une lettre à la fois." : "m devant x, b tout seul, chacun avec son signe.");
       case "signeReecrit": return fin("Un signe a changé", "Tu as bien mis le terme en x en premier.", "Mais un signe a changé en route.", v2 ? "Chaque terme part avec le signe juste devant lui." : "On change l'ordre, pas les signes.");

@@ -752,7 +752,7 @@ const code = async (page, chiffres) => { for (const k of chiffres) await page.ge
     await pe.evaluate(() => { SEANCE.leconNouvelle = null; aller("accueil"); });       // une séance qui commence
     await ouvrirPalier(pe, "P8");
     const t = await pe.textContent("details[data-k='P8']");
-    vrai(/Séries et examen : après le contrôle/.test(t) && /G4/.test(t), t);
+    vrai(/leçon seule/i.test(t) && !/après le contrôle|29\/11/.test(t) && /G4/.test(t), t);              // Q46 : le contrôle est passé, plus de texte daté
     await pe.locator("details[data-k='P8'] .etape", { hasText: "Leçon" }).tap();
     await attendre(() => pe.evaluate(() => vue === "lecon"), 5000, "leçon P8");
     egal(await pe.textContent("h1"), "Où la droite coupe les axes");
@@ -1047,7 +1047,9 @@ const code = async (page, chiffres) => { for (const k of chiffres) await page.ge
     await ligneTrigo(pe, rad); egal(await titreFb(pe), "Calculatrice pas en degrés"); await vider(pe);
     // « Reprendre » : même étape, même ligne de calcul gardée
     const avant = await pe.evaluate(() => [Q.exo.enonce, Q.k, Q.acceptees.length].join("|")); await pe.tap("#bRetour"); await pe.evaluate(() => aller("accueil")); await pe.tap("#bReprendre");
-    egal(await pe.evaluate(() => [Q.exo.enonce, Q.k, Q.acceptees.length].join("|")), avant); await etapeTrigo(pe); vrai(await pe.evaluate(() => Q.fini), "résultat refusé");
+    egal(await pe.evaluate(() => [Q.exo.enonce, Q.k, Q.acceptees.length].join("|")), avant);
+    egal(await titreFb(pe), "Calculatrice pas en degrés", "Q27 : l'explication revient avec l'exercice"); egal(await pe.inputValue("#champ"), rad, "Q27 : et sa ligne fausse aussi"); await vider(pe);
+    await etapeTrigo(pe); vrai(await pe.evaluate(() => Q.fini), "résultat refusé");
     await pe.screenshot({ path: SHOTS + "/13-cote-fini.png" });
   });
   await verif("P13 guidé, un angle : ⁻¹ se colle à tan ; les formules sont affichées avec aide, cachées sans aide", async () => {
@@ -1170,6 +1172,25 @@ const code = async (page, chiffres) => { for (const k of chiffres) await page.ge
     vrai(/Validé/.test(ligneP12) && /100 %/.test(ligneP12), ligneP12);
     await pp.evaluate(() => aller("accueil"));
   });
+  /* ================= deux appareils de l'élève (Q9) ================= */
+  await verif("Q9 : téléphone hors ligne (une leçon finie, puis un examen raté), PC qui valide le même palier : au retour du réseau, rien ne recule, des deux côtés et dans la base", async () => {
+    const garde = CLE; CLE = "Q" + "a1B2c3D4".repeat(4).slice(1);      // une autre famille, vierge : ici tous les paliers sont déjà validés
+    const tel = await appareil(nav, "téléphone (Q9)"), ord = await appareil(nav, "PC (Q9)"), pt = tel.page, pk = ord.page; try {
+      await ouvrir(pt, "#eleve=" + CLE); await ouvrir(pk, "#eleve=" + CLE);
+      await pt.evaluate(() => { const o = clone(prog()); o.P0.statut = "valide"; Object.assign(o.P1, { statut: "en_cours", fait: { lecon: true, guide: true, semi: true, seul: true } }); ecrirePaliers(o); });
+      await attendre(() => pk.evaluate(() => prog().P1.statut === "en_cours"), 8000, "départ sur le PC");
+      await tel.ctx.setOffline(true);
+      await pt.evaluate(() => { marquerFait("P12", "lecon", null); ecrirePaliers(PA.apresExamenPalier(prog(), "P1", 2, 10, [{ juste: false, code: "SIG-REL" }], 4)); });      // le téléphone, sans réseau
+      await pk.evaluate(() => ecrirePaliers(PA.apresExamenPalier(prog(), "P1", 9, 10, [], 9)));                                                                             // le PC, en ligne
+      await attendre(async () => ((await lireBase("suivi/app")).paliers.P1 || {}).statut === "valide", 8000, "P1 validé par le PC");
+      await tel.ctx.setOffline(false); await pt.evaluate(() => vidage()); await attendre(() => pt.evaluate(() => { vidage(); return FILE.taille() === 0; }), 20000, "file du téléphone vidée");
+      const lu = o => [o.P1.statut, o.P1.meilleurExamen, JSON.stringify(o.P1.remediation || null), o.P2.statut, !!o.P12.fait.lecon].join(" "), dit = "valide 90 null en_cours true";
+      for (const [n, p] of [["téléphone", pt], ["PC", pk]]) { await attendre(() => p.evaluate(() => prog().P1.statut === "valide" && !!prog().P12.fait.lecon), 8000, n); egal(lu(await p.evaluate(() => clone(prog()))), dit, n); }
+      egal(lu((await lireBase("suivi/app")).paliers), dit, "base");
+    } finally { CLE = garde; await ord.ctx.close(); }
+    await tel.ctx.close();
+  });
+
   /* ================= clé oubliée, lien abîmé, refus de la base ================= */
   await verif("clé oubliée sur le téléphone de l'élève : écran d'appairage, puis lien rouvert → rien de perdu", async () => {
     await pe.evaluate(() => localStorage.clear());

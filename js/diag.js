@@ -5,7 +5,7 @@
 (function (G) {
   "use strict";
   const MM = G.MM || (G.MM = {});
-  if (typeof require === "function" && !MM.etapes) require("./etapes.js");
+  if (typeof require === "function") { if (!MM.etapes) require("./etapes.js"); if (!MM.outils) require("./outils.js"); }
   const E = MM.expr, T = MM.etapes, Fraction = MM.Fraction, mono = E.mono, poly = E.polyDeTermes;
 
   /* Les 17 codes du cahier des charges, plus CALC, PRIO, SOL-NB et A-UN. actif = détection livrée ; sinon, lot prévu. */
@@ -30,7 +30,7 @@
     "A-UN":      { nom: "Nombre caché devant x², lu comme 0", exemple: "x² − 13x + 30 = 0 → a = 0", reflexe: "Un x² seul cache un nombre, jamais 0.", actif: true, ajout: "2026-11-24" },
     "M-MX":      { nom: "m confondu avec mx", exemple: "m = −3x", reflexe: "m est le nombre devant x, sans le x.", actif: true, ajout: "2026-11-25" },
     "B-SIG":     { nom: "b sans son signe", exemple: "y = −3x − 5 → b = 5", reflexe: "b garde son signe.", actif: true, ajout: "2026-11-25" },
-    "ORD-INV":   { nom: "Forme inversée mal lue", exemple: "y = 6 − 5x → m = 6", reflexe: "On réécrit d'abord y = −5x + 6.", actif: true, ajout: "2026-11-25" },
+    "ORD-INV":   { nom: "Forme inversée mal lue", exemple: "y = 6 − 5x → m = 6", reflexe: "On réécrit d'abord avec le terme en x en premier.", actif: true, ajout: "2026-11-25" },
     "M-ZERO":    { nom: "Fonction constante", exemple: "y = 8 → m = 8", reflexe: "Pas de x, donc m = 0.", actif: true, ajout: "2026-11-25" },
     "XY-INV":    { nom: "Coordonnées inversées", exemple: "(−1 ; 4) au lieu de (4 ; −1)", reflexe: "x d'abord : la rue, puis l'étage.", actif: true, ajout: "2026-11-25" },
     /* Lot 4a (js/affine.js) : M-MX, B-SIG, ORD-INV, M-ZERO et XY-INV détectés. Lot express du 29/11 (géométrie, js/geo.js) : AXE-INV et PENTE-ORD. */
@@ -47,6 +47,24 @@
     "TRIG-OP":   { nom: "Multiplier au lieu de diviser, ou l'inverse", exemple: "tan 35° = 7 ÷ AB → AB = 7 × tan 35°", reflexe: "Écris le rapport d'abord, isole le côté ensuite.", actif: true, ajout: "2026-12-21" },
     "RADIANS":   { nom: "Calculatrice pas en degrés", exemple: "15 × sin 35 → −6,42", reflexe: "Teste sin 30 : tu dois lire 0,5.", actif: true, ajout: "2026-12-21" }
   };
+  /* Le réflexe affiché sous un indice ou en mini-leçon, quand celui du catalogue ne vaut pas pour cette erreur-là :
+     la règle des signes d'un produit ne dit rien d'une somme (Q16), l'axe des abscisses n'est pas celui des ordonnées (Q19), une racine n'est pas toujours une distance (Q32). */
+  const REFLEXES = {
+    "SIG-REL": { somme: "L'ascenseur : avec +, tu montes ; avec −, tu descends.", terme: "Chaque nombre garde le signe écrit juste devant lui.", double: "Deux signes collés : pareils donnent +, différents donnent −.",
+      produit: "Moins par moins donne plus ; plus par moins donne moins.", parentheses: "Le signe de chaque parenthèse d'abord, puis la division." },
+    "AXE-INV": { x: "Sur l'axe des abscisses, y vaut 0.", y: "Sur l'axe des ordonnées, x vaut 0." },
+    "RAC-OUB": { distance: "La distance, c'est la racine du résultat.", longueur: "La longueur, c'est la racine de son carré.", bases: "Le signe √ demande la racine : le chemin retour du carré." },
+    "DELTA-SQ": { carreNeg: "Un nombre négatif au carré s'écrit entre parenthèses.", moinsCarre: "Sans parenthèses, le carré ne touche pas le moins.", moinsb: "L'opposé d'un nombre négatif est positif." },
+    "PRIO": { haut: "La division porte sur tout le haut de la fraction." }
+  };
+  function reflexeDe(code, x) {
+    if (!CATALOGUE[code]) return "";
+    const N = MM.nombres, R = REFLEXES[code];
+    let n = null;
+    if (R && x) n = code === "SIG-REL" ? (x.division || x.sorte === "carre-neg" || x.sorte === "signeFrac" ? "produit" : x.geo || x.p5 ? null : x.sorte ? N && N.natureSigne(x) : x.calcul ? "somme" : null)
+      : code === "AXE-INV" ? x.axe : code === "RAC-OUB" ? (x.bases ? "bases" : x.tri || x.pyth || x.trig ? "longueur" : "distance") : code === "PRIO" ? (x.sorte === "haut" ? "haut" : null) : code === "DELTA-SQ" && x.geo ? x.sorte : null;
+    return (n && R[n]) || CATALOGUE[code].reflexe;
+  }
   /* À égalité, le code le plus précis l'emporte : une faute de signe sur une parenthèse est toujours SIG-PAR. */
   const PRIORITE = ["SIG-PAR", "DIST-PART", "RED-MIX", "TRANS-SIG", "DIV-INV", "SIG-REL", "A-UN", "ABC-SIG", "DELTA-SQ", "SOL-NB", "RAC-SQ", "HYPO", "OPP-ADJ", "TRIG-OP", "RADIANS", "AIRE-2", "PENTE-ORD", "AXE-INV", "RAC-OUB", "RAC-SOM", "XY-INV", "ORD-INV", "M-ZERO", "M-MX", "B-SIG"];
   /* Doublons de structure, pas des coïncidences : un signe retourné sur un produit de parenthèse est aussi une faute de signe,
@@ -116,7 +134,7 @@
   /* ---------- toutes les lignes fausses « connues » à partir d'une ligne ---------- */
   function candidats(prev) {
     const out = [];
-    const aj = (stade, code, eq, detail, n, fusion) => { if (!T.equivalentes(eq, prev)) out.push({ code, stade, eq, detail, n: n || 1, fusion: fusion || 0 }); };
+    const aj = (stade, code, eq, detail, n, fusion, versDroite) => { if (!T.equivalentes(eq, prev)) out.push({ code, stade, eq, detail, n: n || 1, fusion: fusion || 0, versDroite: !!versDroite }); };
     const dev = T.developper(prev), red = T.reduire(dev);
     // stade 0 : développer
     for (const c of malDevelopper(prev)) aj(0, c.code, c.eq, c.detail, c.n);
@@ -134,9 +152,9 @@
       if (gC.length) aj(2, "TRANS-SIG", { g: [...gX, ...opp(dX)], d: [...dC, ...gC] }, det(gC[0]));
       if (dX.length && gC.length) aj(2, "TRANS-SIG", { g: [...gX, ...dX], d: [...dC, ...gC] }, det(dX[0]), 2);
       // x vers la droite
-      if (gX.length) aj(2, "TRANS-SIG", { g: [...gC, ...opp(dC)], d: [...dX, ...gX] }, det(gX[0]));
-      if (dC.length) aj(2, "TRANS-SIG", { g: [...gC, ...dC], d: [...dX, ...opp(gX)] }, det(dC[0]));
-      if (gX.length && dC.length) aj(2, "TRANS-SIG", { g: [...gC, ...dC], d: [...dX, ...gX] }, det(gX[0]), 2);
+      if (gX.length) aj(2, "TRANS-SIG", { g: [...gC, ...opp(dC)], d: [...dX, ...gX] }, det(gX[0]), 1, 0, true);
+      if (dC.length) aj(2, "TRANS-SIG", { g: [...gC, ...dC], d: [...dX, ...opp(gX)] }, det(dC[0]), 1, 0, true);
+      if (gX.length && dC.length) aj(2, "TRANS-SIG", { g: [...gC, ...dC], d: [...dX, ...gX] }, det(gX[0]), 2, 0, true);
       // faute de signe en calculant après avoir regroupé (−x + 5x → 6x)
       const reg = T.regrouper(red);
       for (const c of malReduire(reg.g)) if (c.code === "SIG-REL") aj(2, "SIG-REL", { g: c.cote, d: T.redCote(reg.d) }, c.detail);
@@ -165,7 +183,9 @@
   const nbTermes = ts => T.devCote(ts).filter(t => !t.c.estNul()).length;
   function diagnostiquer(prev, cur) {
     const courts = [cur.g, cur.d].filter(ts => nbTermes(ts) <= 1).length;
-    const cands = candidats(prev).filter(k => k.fusion <= courts), sig = T.signature(cur);
+    // « 9x − 13 = −40 → 9x = 27 » : x est resté à gauche, aucun x n'a changé de côté. Le piège « x passé à droite » ne vaut que si sa ligne a des x à droite (Q15).
+    const xADroite = poly(cur.d).degre() > 0;
+    const cands = candidats(prev).filter(k => k.fusion <= courts && (xADroite || !k.versDroite)), sig = T.signature(cur);
     return choisir(cands.filter(k => T.memesCotes(k.eq, cur)), 1) || choisir(cands.filter(k => T.signature(k.eq) === sig), 2);
   }
   /* Même chose pour une expression seule (développer, réduire). */
@@ -202,9 +222,10 @@
     }
     return out;
   }
-  /* Diagnostic sur la seule réponse finale (mode seul sans lignes). */
-  function diagnostiquerReponse(table, valeur) {
+  /* Diagnostic sur la seule réponse finale (mode seul sans lignes). eq0, l'équation de départ, évite d'accuser un x qui n'a pas changé de côté (Q15). */
+  function diagnostiquerReponse(table, valeur, eq0) {
     const k = MM.F(valeur).cle();
+    if (eq0) { const d = diagnostiquer(eq0, T.eqSolution(MM.F(valeur))); return d ? { code: d.code, ambigu: d.ambigu } : null; }
     const codes = Object.keys(table).filter(c => table[c].includes(k)).sort((a, b) => PRIORITE.indexOf(a) - PRIORITE.indexOf(b));
     return codes.length ? { code: codes[0], ambigu: codes.length > 1 } : null;
   }
@@ -300,7 +321,7 @@
   function testChiffre(sorte, prev, cur, estExpression) {
     if (!(estExpression || sorte === "dev" || sorte === "red")) return null;
     for (const c of estExpression ? ["g"] : ["g", "d"]) {
-      const v = xTest(prev[c], cur[c]);
+      const v = xTest(prev[c], cur[c], estExpression ? null : T.resoudre(prev).x);
       if (v != null) return { x: v, cote: estExpression ? null : c, avant: valeurEn(prev[c], v), tienne: valeurEn(cur[c], v) };
     }
     return null;
@@ -350,13 +371,15 @@
   function autrement(r, regle) { return Object.assign(r, { regle, variante: 2 }); }
   /* La valeur d'une écriture pour un x donné : sert à « tester avec x = 1 ». */
   const valeurEn = (termes, x) => poly(termes).valeur(x);
-  function xTest(a, b) { for (const v of [1, 2, 3, -1, 10]) if (!valeurEn(a, v).egal(valeurEn(b, v))) return v; return null; }
+  /* Une valeur de x où les deux écritures diffèrent ; jamais la solution de l'équation : le test la donnerait. */
+  function xTest(a, b, solution) { for (const v of [1, 2, 3, -1, 10]) if (!(solution && MM.F(solution).egal(v)) && !valeurEn(a, v).egal(valeurEn(b, v))) return v; return null; }
   function expliquerHorsCatalogue(x, code, variante) {
     const r = expliquerHorsCatalogue1(x, code);
     if (variante !== 2) return r;
     if (x.loc === "remplace" && x.op === "produit") return autrement(r, "Fais-le en deux temps : le signe d'abord, puis " + x.f1.c.abs().texte() + " × " + x.f2.c.abs().texte() + ".");
     if (x.loc === "remplace" && x.op === "somme") return autrement(r, "Range : les plus ensemble, les moins ensemble. Puis fais la différence.");
     if (x.loc === "remplace" && x.op === "division") return autrement(r, "Pose la division au brouillon, puis simplifie la fraction.");
+    if (x.loc === "arrondi") return autrement(r, "Remultiplie ton nombre par celui collé au x : tu ne retombes pas juste.");
     if (x.loc === "manque" || x.loc === "trop") return autrement(r, "Compte les termes de la ligne d'avant, puis ceux de ta ligne.");
     if (x.loc === "plusieurs" && x.test) return autrement(r, "Teste avec x = " + x.test.x + " : " + (x.test.cote ? "à " + (x.test.cote === "g" ? "gauche" : "droite") + ", " : "") + "la ligne d'avant vaut " + x.test.avant.texte() + ", la tienne " + x.test.tienne.texte() + ".");
     if (x.loc === "plusieurs") return autrement(r, "Reprends la ligne d'avant et refais un terme à la fois.");
@@ -386,10 +409,12 @@
       ou: x.bon.d === 0 ? "Mais " + ecr(x.faux) + " ne doit pas avoir de x." : "Mais il manque le x dans " + ecr(x.faux) + ".", regle: x.bon.d === 0 ? "Un nombre seul n'a pas de x." : "Ce terme garde son x." });
     if (x.loc === "remplace") return Object.assign(base, { titre: "Erreur de recopie", bon: bonAvant, resume: ecr(x.bon) + " attendu, pas " + ecr(x.faux),
       ou: "Mais " + ecr(x.faux) + " ne vient pas de la ligne d'avant : relis-la.", regle: "Recopie chaque terme avec son signe." });
-    if (x.loc === "manque") return Object.assign(base, { titre: "Un terme a disparu", bon: bonAvant, resume: "terme oublié : " + ecr(x.bon),
+    if (x.loc === "manque") return Object.assign(base, { titre: "Un terme a disparu", bon: bonAvant, resume: ecr(x.bon),
       ou: x.op === "produit-manque" ? "Mais il manque le terme qui vient de " + ecr(x.f1) + " × " + termePar(x.f2) + "." : "Mais il manque un terme de la ligne d'avant.", regle: "Chaque terme doit se retrouver dans la ligne suivante." });
-    if (x.loc === "trop") return Object.assign(base, { titre: "Un terme en trop", bon: bonAvant, resume: "terme en trop : " + ecr(x.faux),
+    if (x.loc === "trop") return Object.assign(base, { titre: "Un terme en trop", bon: bonAvant, resume: ecr(x.faux),
       ou: "Mais le terme " + signe(x.faux) + " n'a rien à faire là.", regle: "Vérifie d'où vient chaque terme." });
+    if (x.loc === "arrondi") return Object.assign(base, { titre: "Valeur exacte demandée", bon: "Ta division est bonne : tu es tout près.", resume: "x = " + x.bon.texte() + (x.bon.decimal() ? " (" + x.bon.decimal() + ")" : "") + " attendu, pas un arrondi",
+      ou: "Mais ton nombre est arrondi : ici, on garde la valeur exacte.", regle: "Écris la fraction, ou le décimal avec tous ses chiffres." });
     if (x.loc === "plusieurs") return Object.assign(base, plusieursTextes(x, bonAvant));
     if (x.loc === "cote") return Object.assign(base, { titre: "Un côté ne tient plus", bon: "Ton côté " + (x.juste === "g" ? "gauche" : "droit") + " est juste.",
       resume: "côté " + (x.juste === "g" ? "droit" : "gauche") + " faux", ou: "Le côté " + (x.juste === "g" ? "droit" : "gauche") + " contient plusieurs erreurs.", regle: "Refais ce côté terme par terme." });
@@ -422,7 +447,7 @@
     if (!code || !CATALOGUE[code]) return expliquerHorsCatalogue({ loc: "inconnu" }, null, variante);
     const cat = CATALOGUE[code];
     let bon, ou, regle;
-    if (!x) { bon = "Ta démarche est bonne jusqu'ici."; ou = "Une erreur connue s'est glissée : " + cat.nom.toLowerCase() + "."; regle = cat.reflexe; }
+    if (!x) { bon = "Ta démarche est bonne jusqu'ici."; ou = "Une erreur connue s'est glissée : " + MM.outils.minuscule(cat.nom) + "."; regle = cat.reflexe; }
     else if (code === "SIG-PAR" && x.tout) {
       bon = "Tu as bien multiplié par " + x.facteur.abs().texte() + ".";
       ou = "Mais le moins devant le " + x.facteur.abs().texte() + " a disparu, sur chaque terme.";
@@ -459,25 +484,27 @@
     }
     const suite = x && x.autres && x.autres.length ? "Même piège dans " + x.autres.join(" et ") + "." : "";
     if (variante === 2 && x) regle = regle2(code, x) || regle;
-    return { code, titre: cat.nom, bon, ou, regle, suite, reflexe: cat.reflexe, variante: variante === 2 ? 2 : 1 };
+    return { code, titre: cat.nom, bon, ou, regle, suite, reflexe: reflexeDe(code, x), variante: variante === 2 ? 2 : 1 };
   }
   /* Deuxième formulation : vérifier avec des nombres, ou une autre image. Tout est calculé. */
   function regle2(code, x) {
     if ((code === "SIG-PAR" || code === "DIST-PART") && x.t && x.fauxTermes) {
-      const v = xTest([x.t], x.fauxTermes); if (v == null) return null;
+      const v = xTest([x.t], x.fauxTermes, x.solution); if (v == null) return null;
       return "Teste avec x = " + v + " : " + x.terme + " vaut " + valeurEn([x.t], v).texte() + ", ta version vaut " + valeurEn(x.fauxTermes, v).texte() + ".";
     }
     if (code === "RED-MIX") {
-      const a = E.lireExpression(x.termes).termes, b = x.faux && x.faux !== "0" ? E.lireExpression(x.faux).termes : [mono(0, 0)], v = xTest(a, b);
+      const a = E.lireExpression(x.termes).termes, b = x.faux && x.faux !== "0" ? E.lireExpression(x.faux).termes : [mono(0, 0)], v = xTest(a, b, x.solution);
       return v == null ? null : "Teste avec x = " + v + " : " + x.termes + " vaut " + valeurEn(a, v).texte() + ", mais " + x.faux + " vaut " + valeurEn(b, v).texte() + ".";
     }
     if (code === "TRANS-SIG") return "Un terme qui traverse le signe = change de signe. Comme sur un pont : il change de côté et de signe.";
+    // 9 × (−1/3) = −3 : quand le test tombe par hasard sur la bonne réponse, on ne l'écrit pas (D50)
+    if (code === "DIV-INV" && x.a.fois(x.faux).egal(x.bon)) return "Collé au x, un nombre multiplie. Pour défaire « fois », on divise par ce nombre.";
     if (code === "DIV-INV") return "Vérifie en remultipliant : " + x.a.texte() + " × " + entrePar(x.faux) + " = " + x.a.fois(x.faux).texte() + ", pas " + x.b.texte() + ".";
     if (code === "SIG-REL" && x.division) return "Compte les signes moins : un seul donne un résultat négatif, deux donnent positif.";
     if (code === "SIG-REL") return "Avec de l'argent : un moins, c'est une dette. Fais le compte terme par terme.";
     return null;
   }
 
-  MM.diag = { CATALOGUE, PRIORITE, STRUCTUREL, candidats, localiser, diagnostiquer, candidatsExpression, diagnostiquerExpression, reponsesFausses, collisions, diagnostiquerReponse, expliquer, malDevelopper, malReduire };
+  MM.diag = { reflexeDe, REFLEXES, CATALOGUE, PRIORITE, STRUCTUREL, candidats, localiser, diagnostiquer, candidatsExpression, diagnostiquerExpression, reponsesFausses, collisions, diagnostiquerReponse, expliquer, malDevelopper, malReduire };
   if (typeof module !== "undefined" && module.exports) module.exports = MM;
 })(typeof globalThis !== "undefined" ? globalThis : this);

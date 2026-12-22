@@ -70,7 +70,7 @@ test("écriture par champs = fusionner() de l'appareil, sur 2 000 paires d'objet
   }
 });
 test("écriture par champs : clés à point ou espace gardées entières, tableaux et null écrits tels quels, objet vide sans effet", () => {
-  egal(JSON.stringify(B.aplatir({ "x.y": 1, eleve: { reprise: { k: [1, 2] }, nom: null } })), JSON.stringify([[["x.y"], 1], [["eleve", "reprise", "k"], [1, 2]], [["eleve", "nom"], null]]));
+  egal(JSON.stringify(B.aplatir({ "x.y": 1, eleve: { reprise: { k: [1, 2] }, nom: null } })), JSON.stringify([[["x.y"], 1], [["eleve", "reprise"], { k: [1, 2] }], [["eleve", "nom"], null]]), "v0.8.3 (Q10) : le point de reprise s'écrit d'un seul tenant");
   egal(B.aplatir({ a: {} }).length, 0); egal(B.aplatir({}).length, 0);
   egal(JSON.stringify(B.aplatir({ a: undefined, b: 2 })), JSON.stringify([[["b"], 2]]), "undefined ignoré");
 });

@@ -44,8 +44,10 @@
     const avant = avants[c.stade], forme = T.ORDRE[c.stade];
     const k = D.candidats(avant).filter(x => x.code === code && x.stade === c.stade).sort((a, b) => a.n - b.n)[0] || c;
     const faux = k.stade === 2 ? T.reduire(k.eq) : k.eq;
+    if ([faux.g, faux.d].every(ts => E.polyDeTermes(ts).degre() <= 0)) return null;       // « x + 17 = 18 → 18 = 18 » : le x a disparu, l'exemple n'apprend rien (Q18)
+    // rien à réduire dans la ligne de départ : la bonne ligne est celle de l'étape suivante, pas la ligne de départ recopiée
     return { code, nom: D.CATALOGUE[code].nom, type: "equation", depart: E.ecrireEquation(avant), faux: E.ecrireEquation(faux),
-      bon: E.ecrireEquation(T.prochaine(avant, forme)), explication: D.expliquer({ code, detail: k.detail }), parade };
+      bon: E.ecrireEquation(T.FORMES[forme](avant) ? T.prochaine(avant) : T.prochaine(avant, forme)), explication: D.expliquer({ code, detail: k.detail }), parade };
   }
   function piegeExpression(termes, code, parade) {
     for (const avant of [termes, T.devCote(termes)]) {
@@ -57,7 +59,7 @@
   }
   function piegeNombre(n0, code, parade) {
     const N = MM.nombres, ordre = ["double", "produit", "prio", "parenthese", "terme", "resultat"];
-    const c = N.candidats(n0).filter(k => k.code === code).sort((a, b) => ordre.indexOf(a.detail.sorte) - ordre.indexOf(b.detail.sorte))[0];
+    const c = N.candidats(n0).filter(k => k.code === code).sort((a, b) => ordre.indexOf(a.detail.sorte) - ordre.indexOf(b.detail.sorte) || (b.detail.index || 0) - (a.detail.index || 0))[0];      // « 1 − 19 » : c'est le signe de 19 qui se perd, pas celui de 1
     if (!c) return null;
     let faux = c.valeur.texte(), bon = N.valeur(n0).texte();
     // un signe collé mal lu : on montre la ligne sans parenthèses, avec ce signe faux
@@ -83,6 +85,9 @@
         : exo.type === "geo" ? (d, c, p) => MM.geo.piege(exo, c, p) : exo.type === "affine" ? (d, c, p) => MM.affine.piege(exo, c, p) : exo.type === "trigono" ? (d, c, p) => MM.trigono.piege(exo, c, p) : piegeNombre;
       piege = f(depart, l.piege.code, l.piege.parade);
       if (!piege) throw new Error("piège : l'erreur " + l.piege.code + " ne peut pas se produire sur l'exemple");
+      if (piege.bon === piege.depart || piege.bon === piege.faux || piege.faux === piege.depart) throw new Error("piège : deux des trois lignes sont les mêmes");
+      // la phrase commence sous « Le piège classique » : sans « Mais », avec sa majuscule (Q31)
+      piege.explication = Object.assign({}, piege.explication, { ou: MM.outils.sansMais(piege.explication.ou) });
     }
     return {
       id: l.id, pack: pack.pack_id, palier: pack.palier, titre: l.titre, duree: l.duree_min || 4, idee: l.idee,

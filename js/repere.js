@@ -32,6 +32,16 @@
     return [pts[0], pts[pts.length - 1]];
   }
 
+  /* Le nom d'un point (centre, ligne de base) : la première des 6 places autour de lui qui ne sort pas du cadre et ne couvre ni un nombre, ni un axe (Q21). */
+  function placeNom(x, y) {
+    const [ox, oy] = versVue(0, 0), L = 8, H = 15;                       // la demi-largeur et la hauteur d'une majuscule, dans la plus grande taille
+    const gene = ([cx, by]) => {
+      const x0 = cx - L, x1 = cx + L, y0 = by - H, y1 = by, coupe = (a, b, c, d) => Math.max(0, Math.min(x1, b) - Math.max(x0, a)) * Math.max(0, Math.min(y1, d) - Math.max(y0, c));
+      return (x0 < 3 || x1 > VUE - 3 || y0 < 3 || y1 > VUE - 3 ? 1000 : 0) + coupe(ox - 28, ox + 3, MARGE - 9, VUE - MARGE + 9) + coupe(MARGE - 14, VUE - MARGE + 12, oy - 3, oy + 18);
+    };
+    return [[17, -7], [-17, -7], [17, 20], [-17, 20], [19, 6], [-19, 6]].map(([a, b]) => [x + a, y + b]).reduce((m, c) => gene(c) < gene(m) ? c : m);
+  }
+
   /* opts : { points: [{ nom, x, y, cls }], droites: [{ m, b, cls }], candidat: { nom, x, y } | null, interactif, titre } */
   function svg(opts) {
     const o = opts || {}, out = [];
@@ -47,19 +57,18 @@
     for (let k = FEN.min; k <= FEN.max; k++) {
       if (!k) continue;
       const [x] = versVue(k, 0), [, y] = versVue(0, k);
-      out.push(`<text x="${r2(x)}" y="${r2(oy + 13)}" text-anchor="middle">${nombre(k)}</text>`);
-      out.push(`<text x="${r2(ox - 4)}" y="${r2(y + 4)}" text-anchor="end">${nombre(k)}</text>`);
+      out.push(`<text x="${r2(x)}" y="${r2(oy + 14.5)}" text-anchor="middle">${nombre(k)}</text>`);
+      out.push(`<text x="${r2(ox - 4)}" y="${r2(y + 5)}" text-anchor="end">${nombre(k)}</text>`);
     }
-    out.push(`<text x="${r2(ox - 4)}" y="${r2(oy + 13)}" text-anchor="end">O</text><text class="nomaxe" x="${r2(x1 + 4)}" y="${r2(oy - 6)}" text-anchor="end">x</text><text class="nomaxe" x="${r2(ox + 6)}" y="${r2(y0 - 2)}">y</text>`);
+    out.push(`<text x="${r2(ox - 4)}" y="${r2(oy + 14.5)}" text-anchor="end">O</text><text class="nomaxe" x="${r2(x1 + 4)}" y="${r2(oy - 6)}" text-anchor="end">x</text><text class="nomaxe" x="${r2(ox + 6)}" y="${r2(y0 - 2)}">y</text>`);
     out.push(`</g>`);
     for (const d of o.droites || []) {
       const c = coupe(d.m, d.b); if (!c) continue;
       const [a, b] = c.map(p => versVue(p[0], p[1]));
       out.push(`<line class="droite${d.cls ? " " + esc(d.cls) : ""}" x1="${r2(a[0])}" y1="${r2(a[1])}" x2="${r2(b[0])}" y2="${r2(b[1])}"/>`);
     }
-    // le nom du point : à droite (à gauche près du bord), au-dessus si y ≥ 0, en dessous sinon (les graduations de l'axe des x sont juste sous l'axe)
-    const point = (p, cls) => { const [x, y] = versVue(p.x, p.y), droite = p.x < FEN.max - 1, dy = p.y < 0 ? 18 : -8;
-      return `<g class="${cls}"><circle cx="${r2(x)}" cy="${r2(y)}" r="${cls === "candidat" ? 7 : 5.5}"/>${p.nom ? `<text x="${r2(x + (droite ? 9 : -9))}" y="${r2(y + dy)}" text-anchor="${droite ? "start" : "end"}">${esc(p.nom)}</text>` : ""}</g>`; };
+    const point = (p, cls) => { const [x, y] = versVue(p.x, p.y), l = p.nom ? placeNom(x, y) : null;
+      return `<g class="${cls}"><circle cx="${r2(x)}" cy="${r2(y)}" r="${cls === "candidat" ? 7 : 5.5}"/>${l ? `<text x="${r2(l[0])}" y="${r2(l[1])}" text-anchor="middle">${esc(p.nom)}</text>` : ""}</g>`; };
     for (const p of o.points || []) out.push(point(p, "pt" + (p.cls ? " " + esc(p.cls) : "")));
     if (o.candidat) out.push(point(o.candidat, "candidat"));
     out.push(`</svg>`);

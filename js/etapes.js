@@ -85,6 +85,9 @@
       pourquoi: "On divise les deux côtés par le nombre collé au x." }
   };
 
+  /* Une expression n'a pas deux côtés : « de chaque côté » ne vaut que pour une équation. */
+  const REDUIRE_EXPRESSION = { consigne: "Les x ensemble, les nombres ensemble.", indice: "Additionne les x entre eux, puis les nombres entre eux, avec leurs signes.", pourquoi: "On additionne les x entre eux et les nombres entre eux." };
+
   /* ---------- démarche modèle, calculée depuis n'importe quelle ligne ---------- */
   function chaine(eq0) {
     const dev = developper(eq0), red = reduire(dev), reg = regrouper(red), regRed = reduire(reg), sol = resoudre(eq0);
@@ -127,6 +130,14 @@
     return out;
   }
 
+  /* « 8x = 17 → x = 2,13 » : le bon nombre, arrondi. En P1 à P5, on demande la valeur exacte : le dire, sans parler d'« erreur de calcul » (arbitrage 2). */
+  function arrondiDeSolution(prev, cur) {
+    if (!FORMES.solution(cur)) return null;
+    const a = resoudre(prev), b = resoudre(cur);
+    if (a.type !== "une" || b.type !== "une" || a.x.estEntier()) return null;
+    for (const p of [10, 100, 1000]) if (b.x.fois(p).estEntier() && a.x.moins(b.x).abs().fois(2 * p).cmp(1) <= 0) return { code: null, localise: true, detail: { loc: "arrondi", bon: a.x, faux: b.x } };
+    return null;
+  }
   /* ---------- jugement d'une ligne ---------- */
   function jugerLigne(prev, texte, forme) {
     const lu = MM.saisie.lireEquation(texte);
@@ -139,8 +150,9 @@
     }
     /* Un code du catalogue trouvé seulement par coïncidence de solution (niveau 2) cède la place
        à une localisation précise appuyée sur au moins deux termes justes. */
-    let d = MM.diag.diagnostiquer(prev, cur);
+    let d = arrondiDeSolution(prev, cur) || MM.diag.diagnostiquer(prev, cur);
     if (!d || d.niveau === 2) { const l = MM.diag.localiser(prev, cur, false); if (!d || (l.localise && l.detail.communs.length >= 2)) d = l; }
+    const sol = resoudre(prev).x; if (d && d.detail && sol) d = Object.assign({}, d, { detail: Object.assign({}, d.detail, { solution: sol }) });       // « Teste avec x = … » : jamais avec la solution elle-même (D50)
     return { statut: "faux", eq: cur, ecrit, formes, code: d ? d.code : null, diag: d, attendu: E.ecrireEquation(prochaine(prev, forme)) };
   }
 
@@ -191,7 +203,7 @@
     return { lignes: res, nbErreurs, premiereErreur: premiere, fini, resultatJuste: fini && poly(der.termes).egal(poly(depart)) };
   }
 
-  MM.etapes = { FORMES_EXPR, evaluerDemarcheExpression, developper, devCote, devTerme, reduire, redCote, regrouper, resoudre, signature, equivalentes, memesCotes, eqSolution,
+  MM.etapes = { REDUIRE_EXPRESSION, arrondiDeSolution, FORMES_EXPR, evaluerDemarcheExpression, developper, devCote, devTerme, reduire, redCote, regrouper, resoudre, signature, equivalentes, memesCotes, eqSolution,
     FORMES, ORDRE, ETAPES, chaine, prochaine, corrige, etapesUtiles, ecrireSolution, jugerLigne, evaluerDemarche, jugerExpression, attenduExpr, lesX, lesNombres, opp };
   if (typeof module !== "undefined" && module.exports) module.exports = MM;
 })(typeof globalThis !== "undefined" ? globalThis : this);

@@ -62,16 +62,28 @@
   let compteur = 0;
   const uid = prefixe => (prefixe || "") + Date.now().toString(36) + "-" + (compteur++).toString(36) + Math.floor(Math.random() * 1679616).toString(36).padStart(4, "0");
 
-  /* Fusion en profondeur, comme l'« update » de la base : les objets se fusionnent, le reste remplace. */
+  /* Les blocs écrits d'un seul tenant (v0.8.3, Q10 et Q14) : le point de reprise et la remédiation. Fusionnés champ par champ, ils gardaient
+     des morceaux de l'ancien : le point de l'exercice abandonné, une remédiation « déjà faite » après un 2e examen raté. */
+  const ENTIERS = ["reprise", "remediation"];
+  /* Fusion en profondeur, comme l'« update » de la base : les objets se fusionnent, le reste (et les blocs d'un seul tenant) remplace. */
   function fusionner(cible, source) {
     for (const k of Object.keys(source)) {
       const v = source[k];
-      if (v && typeof v === "object" && !Array.isArray(v) && cible[k] && typeof cible[k] === "object" && !Array.isArray(cible[k])) fusionner(cible[k], v);
+      if (!ENTIERS.includes(k) && v && typeof v === "object" && !Array.isArray(v) && cible[k] && typeof cible[k] === "object" && !Array.isArray(cible[k])) fusionner(cible[k], v);
       else cible[k] = v && typeof v === "object" ? JSON.parse(JSON.stringify(v)) : v;
     }
     return cible;
   }
 
-  MM.outils = { alea, nouvelleGraine, sha256, uid, fusionner };
+  /* ---------- phrases (Q30, Q31, Q38) ---------- */
+  /* Un nom au milieu d'une phrase : seule la première lettre change (« mal déduit de Δ » garde son Δ). */
+  const minuscule = t => { t = String(t); return t.charAt(0).toLowerCase() + t.slice(1); };
+  const majuscule = t => { t = String(t); return t.charAt(0).toUpperCase() + t.slice(1); };
+  /* Une explication lue seule (« Mais 5² + 12² ne fait pas 97 ») : sans « Mais », avec sa majuscule ; une lettre de maths (b, x₂) n'en prend jamais, son « Mais » reste (Q31). */
+  const sansMais = t => String(t || "").replace(/^Mais (?![a-z](?![a-zà-ÿ'’]))(.)/, (m, c) => c.toUpperCase());
+  /* « a », « a et b », « a, b et c ». */
+  const liste = l => l.length < 2 ? l.join("") : l.slice(0, -1).join(", ") + " et " + l[l.length - 1];
+
+  MM.outils = { alea, nouvelleGraine, sha256, uid, ENTIERS, fusionner, minuscule, majuscule, sansMais, liste };
   if (typeof module !== "undefined" && module.exports) module.exports = MM;
 })(typeof globalThis !== "undefined" ? globalThis : this);

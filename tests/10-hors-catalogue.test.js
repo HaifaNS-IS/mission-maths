@@ -31,7 +31,7 @@ test("ex. 1 du contrôle : une erreur de calcul à chaque étape est repérée l
 test("recopie, terme oublié, terme en trop, x égaré : chacun nommé, sans code (pas des erreurs de calcul)", () => {
   for (const v of [lig(X1, "7x − 28 − 8x + 56 = 68 − 5x − 40", "developpe"), expr("3(x − 5)", "3x"), expr("3(x − 5)", "3x + 1 − 15"), expr("3(x − 5)", "3x − 15x")]) egal(v.code, null, v.ecrit);
   let x = D.expliquer(lig(X1, "7x − 28 − 8x + 56 = 68 − 5x − 40", "developpe").diag); egal(x.titre, "Erreur de recopie"); egal(x.ou, "Mais 68 ne vient pas de la ligne d'avant : relis-la."); egal(x.resume, "69 attendu, pas 68");
-  x = D.expliquer(expr("3(x − 5)", "3x").diag); egal(x.titre, "Un terme a disparu"); egal(x.ou, "Mais il manque le terme qui vient de 3 × (−5)."); egal(x.resume, "terme oublié : −15");
+  x = D.expliquer(expr("3(x − 5)", "3x").diag); egal(x.titre, "Un terme a disparu"); egal(x.ou, "Mais il manque le terme qui vient de 3 × (−5)."); egal(x.resume, "−15");          // v0.8.3 (Q38) : le rapport écrivait « Un terme en trop : terme en trop : 1 »
   x = D.expliquer(expr("3(x − 5)", "3x + 1 − 15").diag); egal(x.titre, "Un terme en trop"); egal(x.ou, "Mais le terme +1 n'a rien à faire là.");
   x = D.expliquer(expr("3(x − 5)", "3x − 15x").diag); egal(x.titre, "Un x s'est égaré"); egal(x.regle, "Un nombre seul n'a pas de x.");
 });

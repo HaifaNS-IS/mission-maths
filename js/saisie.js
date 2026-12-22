@@ -24,7 +24,8 @@
     "pas-un-nombre": "J'attends un nombre, sans x."
   };
   function messageLecture(code, info) {
-    if (code === "symbole") return "Je ne connais pas le symbole « " + (info && info.symbole || "?") + " ».";
+    // un symbole du clavier de l'app est connu : il n'a pas sa place ici (Q36)
+    if (code === "symbole") { const s = (info && info.symbole) || "?"; return "√;²°abcy()".includes(s) ? "« " + s + " » ne sert pas dans cette ligne : relis l'énoncé." : "Je ne connais pas le symbole « " + s + " »."; }
     return MESSAGES[code] || "Je n'arrive pas à lire ta ligne.";
   }
   function essayer(fn) {
@@ -38,8 +39,17 @@
 
   /* Une expression en x : { termes, poly } */
   const lireExpression = t => essayer(() => E.lireExpression(t));
+  /* « x = −14/5 = −2,8 », la dernière ligne de la démarche modèle (Q39) : deux écritures du même nombre. On garde la première si toutes sont égales ;
+     sinon, la première qui diffère est jugée. Toute autre ligne à deux signes = reste refusée. */
+  function uneEgalite(t) {
+    const p = E.normaliser(t).split("=");
+    if (p.length < 3 || p[0] !== "x" || p.some(u => !u)) return t;
+    const v = p.slice(1).map(u => { const q = E.lireExpression(u).poly; if (q.degre() > 0) throw new MM.ErreurLecture("egal-multiple"); return q.coef(0); });
+    const k = v.findIndex(w => !w.egal(v[0]));
+    return "x=" + p[1 + Math.max(0, k)];
+  }
   /* Une équation : { eq: { g, d } } */
-  const lireEquation = t => essayer(() => ({ eq: E.lireEquation(t) }));
+  const lireEquation = t => essayer(() => ({ eq: E.lireEquation(uneEgalite(t)) }));
   /* Un nombre (calcul sans x accepté : 1/4, −3, 2+3) : { valeur } */
   const lireNombre = t => essayer(() => {
     const p = E.lireExpression(t).poly;
@@ -48,7 +58,7 @@
   });
   /* Une solution : « x = 1/4 », « 1/4 = x » ou « 1/4 » : { valeur } */
   const lireSolution = t => essayer(() => {
-    const s = E.normaliser(t);
+    const s = E.normaliser(uneEgalite(t));
     if (!s.includes("=")) { const p = E.lireExpression(s).poly; if (p.degre() > 0) throw new MM.ErreurLecture("pas-un-nombre"); return { valeur: p.coef(0) }; }
     const eq = E.lireEquation(s), pg = E.polyDeTermes(eq.g), pd = E.polyDeTermes(eq.d);
     const estX = p => p.degre() === 1 && p.coef(1).egal(1) && p.coef(0).estNul();
