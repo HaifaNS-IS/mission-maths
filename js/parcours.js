@@ -71,6 +71,12 @@
       semi: serie(["rapport", 4], ["cote", 1], ["cote", 2], ["angle", 2], ["cote", 3]),
       seul: serie(["rapport", 4], ["cote", 2], ["cote", 3], ["angle", 3], ["cote", 4]),
       examen: serie(["rapport", 1], ["cote", 1], ["rapport", 3], ["cote", 2], ["angle", 1], ["rapport", 4], ["cote", 3], ["angle", 2], ["cote", 2], ["cote", 4]) },
+    /* Lot 5b : Pythagore avec un triangle dessiné. Examen (note du lot 5, section 3) : 2 « quelle est l'hypoténuse ? », 4 hypoténuses, 4 côtés de l'angle droit. */
+    P12: { lecon: "LECO-N12-A",
+      guide: serie(["hypo", 1], ["ptri", 1], ["ptri", 2], ["ptri", 3], ["ptri", 4]),
+      semi: serie(["hypo", 1], ["ptri", 2], ["ptri", 1], ["ptri", 4], ["ptri", 3]),
+      seul: serie(["ptri", 1], ["ptri", 4], ["ptri", 2], ["ptri", 3], ["ptri", 4]),
+      examen: serie(["hypo", 1], ["ptri", 1], ["ptri", 2], ["ptri", 3], ["ptri", 4], ["hypo", 1], ["ptri", 2], ["ptri", 1], ["ptri", 4], ["ptri", 3]) },
     /* Lot B (D102) : B2 carrés et racines, hors chaîne. Examen : 10 questions, 1 point chacune (note du lot B, section B). */
     B2: { lecon: "LECO-B02-A",
       guide: serie(["car", 1], ["car", 2], ["car", 2], ["car", 3], ["rac", 1], ["rac", 3]),
@@ -97,7 +103,7 @@
     { id: "G7", nom: "Trigonométrie : sin, cos, tan", trigo: true }
   ];
   for (const g of REVISION) if (!g.trigo) CONTENU[g.id] = { guide: g.guide, seul: g.seul };
-  const LIVRES = ["P0", "P1", "P2", "P3", "P4", "P5", "P6", "P7", "P13"];
+  const LIVRES = ["P0", "P1", "P2", "P3", "P4", "P5", "P6", "P7", "P12", "P13"];
   const LECONS_SEULES = ["P8", "P10", "P11"];
   /* Lot B : les bases livrées, toujours ouvertes (D102). */
   const BASES_LIVREES = ["B2", "B1"];
@@ -144,6 +150,10 @@
     "HYPO": "Pose le doigt sur l'angle droit : l'hypoténuse est en face.",
     "CALC": "Pose chaque calcul au brouillon, un à la fois."
   };
+
+  /* La parade d'un code dans un palier où la formule ne commence pas par √. */
+  const PARADES_PALIER = { P12: { "RAC-OUB": "Pythagore donne un carré : finis toujours par la racine." } };
+  const parade = (id, code) => (PARADES_PALIER[id] && PARADES_PALIER[id][code]) || PARADES[code];
 
   /* ---------- état d'un palier (champs ajoutés au lot 2) ---------- */
   function completerPalier(p, id) {
@@ -236,7 +246,7 @@
     const pack = ex => ({ pack_id: "LECO-R00-A", palier: id, lecon: {
       id: "remed-" + (code || "aucun"), titre: cat ? "Mini-leçon : " + cat.nom.toLowerCase() : "Mini-leçon : reprendre pas à pas",
       duree_min: 3, idee: cat ? cat.reflexe : "Une étape à la fois, en vérifiant chaque ligne.",
-      exemple: ex, piege: avecPiege ? { code, parade: PARADES[code] } : null, a_toi: [],
+      exemple: ex, piege: avecPiege ? { code, parade: parade(id, code) } : null, a_toi: [],
       fiche: { id: "F-" + (code || "PAS"), texte: cat ? cat.reflexe : "Une étape à la fois, en vérifiant chaque ligne." } } });
     let exemple = null;
     for (const sp of specs) {

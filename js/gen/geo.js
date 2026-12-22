@@ -6,6 +6,7 @@
      axes   G4 intersections      1 : y = mx + b, points entiers                             2 : x décimal sur l'axe des abscisses
      comb   G5 combiné            1 : triangle isocèle (format de la prof)                   2 : segment, milieu, longueurs, équation
      pyth   G6 Pythagore          1 : hypoténuse (triplet)    2 : un côté de l'angle droit (triplet)    3 : non entier, au centième
+     hypo   P12 quelle est l'hypoténuse ?   ptri   P12 calculer un côté, triangle dessiné (voir plus bas)
      georef les exercices des fiches de la prof, valeurs exactes (rejeu des tests) */
 (function (G) {
   "use strict";
@@ -82,6 +83,29 @@
     const q = [p[0] + dx, p[1] + dy];
     if (niveau === 2 && ![...p, ...q].some(v => v < 0)) return null;
     return fait({ sorte: "mildist", points: deux(rnd, p, q) });
+  } });
+
+  /* Lot 5b, P12 Pythagore : un triangle dessiné, dans toutes les orientations (sinon il apprend la position, pas la notion). G6 ne change pas.
+       hypo  1 : toucher l'hypoténuse
+       ptri  1 : l'hypoténuse, entière (triplet)      2 : un côté de l'angle droit, entier
+             3 : l'hypoténuse, arrondie au centième   4 : un côté de l'angle droit, arrondi au centième */
+  const NOMS3 = [["A", "B", "C"], ["D", "E", "F"], ["K", "L", "M"], ["M", "N", "P"], ["R", "S", "T"]], TRIP3 = [[3, 4, 5], [6, 8, 10], [5, 12, 13], [9, 12, 15], [8, 15, 17], [12, 16, 20], [7, 24, 25], [20, 21, 29]];
+  const POSES = [{ tour: 0 }, { tour: 90 }, { tour: 180 }, { tour: 270 }, { tour: 28 }, { tour: 152 }, { tour: 208 }, { tour: 332 }, { hyp: 0 }, { hyp: 180 }, { hyp: 90 }];
+  function rectangle(rnd, m) {
+    const l = rnd.choix(NOMS3).slice();
+    for (let i = 2; i > 0; i--) { const j = rnd.entier(0, i); [l[i], l[j]] = [l[j], l[i]]; }
+    return fait(Object.assign({ noms: l, dessin: Object.assign({ miroir: rnd.suivant() < 0.5 }, rnd.choix(POSES)) }, m));
+  }
+  GEN.definir("hypo", { palier: "P12", niveaux: [1], tirer: (niveau, rnd) => rectangle(rnd, { sorte: "hypotenuse", theta: rnd.choix([34, 38, 42, 48, 52, 56]) }) });
+  GEN.definir("ptri", { palier: "P12", niveaux: [1, 2, 3, 4], tirer(niveau, rnd) {
+    const hyp = niveau % 2 === 1; let a, b, c;
+    if (niveau <= 2) [a, b, c] = rnd.choix(TRIP3);
+    else if (hyp) { a = rnd.entier(2, 12); b = rnd.entier(2, 12); if (a === b || carre(a * a + b * b)) return null; }
+    else { c = rnd.entier(5, 16); a = rnd.entier(2, c - 1); if (carre(c * c - a * a)) return null; b = Math.sqrt(c * c - a * a); }
+    if (Math.max(a, b) > 3.2 * Math.min(a, b)) return null;                              // triangle trop plat : le dessin mentirait
+    const [adj, opp] = rnd.suivant() < 0.5 ? ["adj", "opp"] : ["opp", "adj"];            // a est donné ; b est donné (hypoténuse cherchée) ou cherché
+    if (niveau === 2 && rnd.suivant() < 0.5) [a, b] = [b, a];
+    return rectangle(rnd, hyp ? { sorte: "triangle", cherche: "hyp", cotes: { [adj]: a, [opp]: b } } : { sorte: "triangle", cherche: opp, cotes: { hyp: c, [adj]: a } });
   } });
 
   /* Les fiches de la prof (photos du 25/11), dans l'ordre. */

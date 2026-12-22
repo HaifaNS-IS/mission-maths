@@ -51,6 +51,9 @@ svg.i{width:20px;height:20px;flex:none}
 .nav.fort{background:var(--primary);color:var(--on-primary);border-color:var(--primary);margin-left:auto}
 .nav:disabled{opacity:.45;cursor:default}
 .nav:not(:disabled):hover{border-color:var(--primary)}
+/* v0.8.2 : écran étroit, les trois boutons du haut tiennent en entier (« Section suivante » dépassait sous 378 px) */
+@media (max-width:380px){#barre{padding-left:10px;padding-right:10px}#barre .in{gap:6px}.nav{padding:6px 8px}}
+@media (max-width:340px){.nav{font-size:.8rem;padding:6px 7px}}
 #app{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch}
 .wrap{max-width:760px;margin:0 auto;display:flex;flex-direction:column;gap:16px;
   padding:16px max(16px,env(safe-area-inset-right,0px)) calc(40px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
@@ -111,6 +114,7 @@ button.pill{min-height:44px}
 .dot{width:12px;height:12px;border-radius:50%;background:var(--line)}
 .dot.done{background:var(--primary)}
 .dot.now{outline:3px solid var(--primary);outline-offset:2px;background:var(--surface)}
+@media (max-width:380px){.dots:has(.dot:nth-child(9)){gap:4px}.dots:has(.dot:nth-child(9)) .dot{width:8px;height:8px}.dots:has(.dot:nth-child(9)) .now{outline-width:2px;outline-offset:1px}}
 .enonce{flex:none;background:var(--surface);border-bottom:1.5px solid var(--line);margin-top:8px}
 .enonce .in{max-width:792px;margin:0 auto;padding:10px 16px}
 .enonce .cons{font-size:.85rem;color:var(--muted)}
@@ -293,42 +297,42 @@ input[type=text],input[type=date]{font:inherit;color:var(--ink);background:var(-
 </div>
 <div id="toast" class="hidden" role="status"></div>
 
-<script src="js/fraction.js?v=0.8.1"></script>
-<script src="js/expr.js?v=0.8.1"></script>
-<script src="js/saisie.js?v=0.8.1"></script>
-<script src="js/etapes.js?v=0.8.1"></script>
-<script src="js/diag.js?v=0.8.1"></script>
-<script src="js/outils.js?v=0.8.1"></script>
-<script src="js/nombres.js?v=0.8.1"></script>
-<script src="js/gen/algebre.js?v=0.8.1"></script>
-<script src="js/gen/nombres.js?v=0.8.1"></script>
-<script src="js/second.js?v=0.8.1"></script>
-<script src="js/gen/second.js?v=0.8.1"></script>
-<script src="js/geo.js?v=0.8.1"></script>
-<script src="js/gen/geo.js?v=0.8.1"></script>
-<script src="js/gen/bases.js?v=0.8.1"></script>
-<script src="js/trigo.js?v=0.8.1"></script>
-<script src="js/repere.js?v=0.8.1"></script>
-<script src="js/affine.js?v=0.8.1"></script>
-<script src="js/gen/affine.js?v=0.8.1"></script>
-<script src="js/triangle.js?v=0.8.1"></script>
-<script src="js/trigono.js?v=0.8.1"></script>
-<script src="js/gen/trigono.js?v=0.8.1"></script>
-<script src="js/aide.js?v=0.8.1"></script>
-<script src="js/lecon.js?v=0.8.1"></script>
-<script src="js/progression.js?v=0.8.1"></script>
-<script src="js/parcours.js?v=0.8.1"></script>
-<script src="js/rapport.js?v=0.8.1"></script>
-<script src="js/file.js?v=0.8.1"></script>
-<script src="js/config.js?v=0.8.1"></script>
-<script src="js/base.js?v=0.8.1"></script>
+<script src="js/fraction.js?v=0.8.2"></script>
+<script src="js/expr.js?v=0.8.2"></script>
+<script src="js/saisie.js?v=0.8.2"></script>
+<script src="js/etapes.js?v=0.8.2"></script>
+<script src="js/diag.js?v=0.8.2"></script>
+<script src="js/outils.js?v=0.8.2"></script>
+<script src="js/nombres.js?v=0.8.2"></script>
+<script src="js/gen/algebre.js?v=0.8.2"></script>
+<script src="js/gen/nombres.js?v=0.8.2"></script>
+<script src="js/second.js?v=0.8.2"></script>
+<script src="js/gen/second.js?v=0.8.2"></script>
+<script src="js/geo.js?v=0.8.2"></script>
+<script src="js/gen/geo.js?v=0.8.2"></script>
+<script src="js/gen/bases.js?v=0.8.2"></script>
+<script src="js/trigo.js?v=0.8.2"></script>
+<script src="js/repere.js?v=0.8.2"></script>
+<script src="js/affine.js?v=0.8.2"></script>
+<script src="js/gen/affine.js?v=0.8.2"></script>
+<script src="js/triangle.js?v=0.8.2"></script>
+<script src="js/trigono.js?v=0.8.2"></script>
+<script src="js/gen/trigono.js?v=0.8.2"></script>
+<script src="js/aide.js?v=0.8.2"></script>
+<script src="js/lecon.js?v=0.8.2"></script>
+<script src="js/progression.js?v=0.8.2"></script>
+<script src="js/parcours.js?v=0.8.2"></script>
+<script src="js/rapport.js?v=0.8.2"></script>
+<script src="js/file.js?v=0.8.2"></script>
+<script src="js/config.js?v=0.8.2"></script>
+<script src="js/base.js?v=0.8.2"></script>
 <script>
 "use strict";
 /* Mission Maths — écrans, navigation, synchro. Issu de Mission Logique v0.1.1 (synchro, espace parent à code, panneaux dépliables).
    Lot 1 bis : site statique (GitHub Pages), base Firebase, appairage par clé de famille (lien élève, lien parent).
    Lot 2 : paliers P0 à P4, échelle d'aide (D37 à D40), examen de palier, remédiation, diagnostic, cadre d'attention.
    Lot 3 : palier P5 (second degré) : a, b, c en trois cases, Δ, nombre de solutions, √Δ, x₁ et x₂, jugés à partir de SES valeurs. */
-const APP_VERSION = "0.8.1";
+const APP_VERSION = "0.8.2";
 const RACINE = "suivi/app";                         // sous familles/<clé>/ : espace commun aux appareils de la famille
 const PIN_DEFAUT = "48a126798de6eb4e6312ca9a21493040ae7526d622e7d4a94baf1415000b528a";
 const E = MM.expr, T = MM.etapes, D = MM.diag, GEN = MM.gen, P = MM.progression, R = MM.rapport, O = MM.outils, L = MM.lecon;
@@ -343,7 +347,7 @@ const MODE_SECTION = { lecon: "guide", lecon2: "guide", lecon3: "guide", guide: 
 const BLOC = 5 * 60000, BLOCS_SEANCE = 3, PAUSE_TOUTES = 8;     // cadre d'attention : blocs de 5 minutes, séance de 3 blocs, mini-pause toutes les 8 questions
 
 /* ---------- petits outils ---------- */
-/* Une figure d'exercice : un triangle (P13, js/triangle.js) ou un repère (js/repere.js). */
+/* Une figure d'exercice : un triangle (P12, P13, js/triangle.js) ou un repère (js/repere.js). */
 const dessin = (fig, titre) => fig.tri ? MM.triangle.svg(fig) : REP.svg(Object.assign({ titre }, fig));
 const $ = s => document.querySelector(s);
 const clone = o => JSON.parse(JSON.stringify(o));
@@ -569,7 +573,7 @@ function suivrePanneaux() { document.querySelectorAll("#app details.panel").forE
 function palierCourant() { const id = P.palierActuel(prog()); return PA.LIVRES.includes(id) ? id : null; }
 function sectionSuivante() {
   const id = palierCourant();
-  if (!id) { toast("P0 à P7 sont validés. La trigonométrie (P13) est ouverte ; la suite arrive au prochain lot."); return; }
+  if (!id) { toast("P0 à P7 sont validés. Pythagore (P12) et la trigonométrie (P13) sont ouverts ; la suite arrive au prochain lot."); return; }
   const s = PA.sectionSuivante(id, prog()[id]);
   if (!s) { toast("Rien de nouveau ici pour l'instant."); return; }
   lancer(id, s);
@@ -618,6 +622,7 @@ const DETAIL = {
   P5: { guide: "a, b, c · puis Δ · puis une équation entière", semi: "3 équations · Δ, puis les solutions", seul: "3 équations · étapes sans aide, corrigé à la fin", examen: "5 équations · 80 % pour passer" },
   P6: { guide: "6 points · lire, puis placer au doigt", semi: "4 points · le point directement", seul: "6 points · sans aide, corrigé à la fin", examen: "5 points à placer, 5 à lire · 80 % pour passer" },
   P7: { guide: "5 droites · m, b, l'axe, le sens · tracer", semi: "4 droites · une à tracer", seul: "4 droites · sans aide, corrigé à la fin", examen: "le tableau de l'ex. 3a · 80 % pour passer" },
+  P12: { guide: "5 exercices · repérer l'hypoténuse, puis calculer un côté", semi: "5 exercices · tu poses le calcul, puis la racine", seul: "5 exercices · sans aide, corrigé à la fin", examen: "10 questions, au format de la fiche de la prof · 80 % pour valider" },
   P13: { guide: "5 exercices · nommer les côtés, choisir sin, cos ou tan", guide2: "5 exercices · trouver un côté, puis l'aire", guide3: "4 exercices · trouver un angle", semi: "5 exercices mélangés · une partie des étapes",
     seul: "5 exercices · sans aide, corrigé à la fin", examen: "10 questions, au format de la fiche de la prof · 80 % pour valider" },
   B1: { guide: "6 calculs · simplifier, le signe, la pente, le décimal", semi: "6 calculs · avec l'arrondi au centième", seul: "6 calculs · sans aide, corrigé à la fin", examen: "10 questions · 80 % pour valider" },
@@ -677,7 +682,7 @@ function renderAccueil() {
   const textes = LS.lire("mm.fiches") || {}, fiches = fichesVues().map(id => textes[id]).filter(Boolean);
   $("#app").innerHTML = `<div class="wrap">
     <div class="top"><h1>Salut${S.eleve.nom ? " " + esc(S.eleve.nom) : ""}</h1>${pastille()}</div>
-    ${enEssai() ? '<p class="note">Appareil parent : tes essais ne changent pas la progression de l\'élève. P0 à P7 et P13 sont ouverts pour tester.</p>' : ""}
+    ${enEssai() ? '<p class="note">Appareil parent : tes essais ne changent pas la progression de l\'élève. P0 à P7, P12 et P13 sont ouverts pour tester.</p>' : ""}
     ${j != null ? `<p class="compte">Prochain contrôle ${j === 0 ? "<strong>aujourd'hui</strong>" : `dans <strong>${j}</strong> jour${j > 1 ? "s" : ""}`}.</p>` : ""}
     ${refuse ? '<p class="compte">Tes exercices restent sur cet appareil : demande à ton parent de te renvoyer ton lien.</p>' : ""}
     <div class="row"><button class="btn ghost small" onclick="plier(true)">Tout déplier</button><button class="btn ghost small" onclick="plier(false)">Tout replier</button></div>
@@ -689,7 +694,7 @@ function renderAccueil() {
       ${fiches.length ? `<ul class="fiches">${fiches.map(f => `<li>${esc(f)}</li>`).join("")}</ul>` : '<p class="sub">Chaque leçon terminée ajoute ici sa fiche réflexe.</p>'}
     </details>
     <button class="linkbtn" onclick="ouvrirParent()">Espace parent</button>
-    <p class="note">Mission Maths ${APP_VERSION} · lot 5a : trigonométrie (P13), affichage des petits écrans ; lot B : bases B2 et B1 ; lot 4a : repère, P6 et P7, leçons de P8, P10 et P11 ; révision G1 à G7.</p></div>`;
+    <p class="note">Mission Maths ${APP_VERSION} · lot 5 : Pythagore (P12) et trigonométrie (P13), triangles dessinés ; lot B : bases B2 et B1 ; lot 4a : repère, P6 et P7, leçons de P8, P10 et P11 ; révision G1 à G7.</p></div>`;
   suivrePanneaux();
 }
 
@@ -759,7 +764,7 @@ function renderTrigo(q) {
         <li><strong>Côté cherché en bas</strong> : divise. AC = 5 ÷ cos 52°.</li>
         <li><strong>Angle cherché</strong> : SHIFT, puis sin, cos ou tan (sin⁻¹, cos⁻¹, tan⁻¹).</li>
         <li>Arrondis au centième, à la fin seulement.</li></ul>
-      <p class="note">Deux côtés connus et le troisième cherché : ce n'est pas de la trigo, c'est Pythagore (G6).</p></section>
+      <p class="note">Deux côtés connus et le troisième cherché : ce n'est pas de la trigo, c'est Pythagore (P12 ou G6).</p></section>
     <section class="bloc"><h2><span class="num">4</span>Les 7 exercices</h2>
       <div class="row"><button class="btn ghost small" onclick="plier(true)">Tout déplier</button><button class="btn ghost small" onclick="plier(false)">Tout replier</button></div>
       <div class="pas-a-pas">${fiche.map(exo).join("")}</div></section>
@@ -1116,6 +1121,7 @@ const BRAVO = {
   axeY: ["x = 0 : bien vu.", "Point sur l'axe des ordonnées trouvé."],
   axeX: ["y = 0, équation résolue.", "Point sur l'axe des abscisses trouvé."],
   pyth: ["Pythagore bien posé.", "Hypoténuse bien repérée."],
+  hypo: ["Bien vu : elle est en face de l'angle droit.", "C'est elle, le plus long côté."], cote: ["Bonne longueur.", "Racine juste : c'est bien une longueur."],
   abscisse: ["Bonne rue : x est juste.", "Abscisse juste, signe compris."], ordonnee: ["Bon étage : y est juste.", "Ordonnée juste, signe compris."],
   point: ["x d'abord, puis y : le bon ordre.", "Point bien écrit, dans le bon ordre."], placer: ["Point au bon endroit.", "Bien placé : la rue, puis l'étage."],
   reecrire: ["Bien réécrit : le terme en x d'abord.", "Même droite, dans le bon ordre."], m: ["Bonne pente, signe compris.", "m juste : le nombre collé au x."],
@@ -1193,7 +1199,7 @@ function validerLigne() {
     const t = A.aTrous(type, Q.prev, cur, fl);
     Q.trous = { jetons: t.jetons.map(j => j.trou != null ? { trou: j.trou, sorte: j.sorte, premier: j.premier } : { fixe: j.fixe }), valeurs: [] };  // ni la réponse ni sa saisie ne sont gardées
     Q.trouActif = 0; Q.fb = { t: "trous" };
-  } else { Q.recopie = A.fautes(type, Q.prev, cur, et.forme).ecritModele; Q.trous = null; Q.brouillon = ""; Q.fb = { t: "recopie", attendu: Q.recopie }; }
+  } else { Q.recopie = et.rendu ? v.attendu : A.fautes(type, Q.prev, cur, et.forme).ecritModele; Q.trous = null; Q.brouillon = ""; Q.fb = { t: "recopie", attendu: Q.recopie }; }
   Q.codePrec = v.code || null;
   sauverReprise();
   if (marche >= 3) return renderExo();
@@ -1209,7 +1215,7 @@ function accepter(et, v, type, niv, avant) {
     MOT().terminer(Q, et, v); Q.fini = false;
     Q.fb = niv === 4 ? { t: "info", message: "Ligne recopiée. Continue : un exercice jumeau suivra, sans aide." }
       : niv === 3 ? { t: "bon", message: "Cases complétées : ta ligne tient.", note: "" }
-      : { t: "bon", message: bravo(et.sorte || et.id, avant), note: direct ? "Sur ta copie, écris aussi le remplacement : il rapporte des points." : "" };
+      : { t: "bon", message: bravo(et.bravo || et.sorte || et.id, avant), note: direct ? "Sur ta copie, écris aussi le remplacement : il rapporte des points." : "" };
     if (Q.k >= Q.etapes.length) return finExo();
     entrerEtape(); sauverReprise(); return renderExo();
   }

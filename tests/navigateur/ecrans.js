@@ -6,7 +6,9 @@
      - le nom de l'étape, sa consigne et la case à remplir sont visibles ensemble, entre l'énoncé et le clavier ;
      - l'énoncé ne déborde pas sur la zone de travail ; rien ne déborde en largeur ;
      - un triangle reste lisible (hauteur et taille des lettres), un repère garde au moins 110 px ;
-     - un énoncé de trigonométrie n'est jamais coupé au milieu d'une donnée (« KL » seul sur une ligne).
+     - un énoncé avec un triangle n'est jamais coupé au milieu d'une donnée (« KL » seul sur une ligne) ;
+     - les trois boutons du haut, les choix, la case et les touches tiennent en largeur ; pareil pour l'accueil déplié, chaque leçon et chaque méthode ;
+     - chaque exercice est parcouru jusqu'à sa dernière étape (lot 5b : avant, P5 s'arrêtait après a, b, c, et la géométrie G1 à G6 à la 1re étape).
    358 × 581 : le téléphone de l'élève (Android, texte agrandi), mesuré sur sa capture du 22/12.
    Hors champ : le même téléphone avec le texte au maximum (316 × 514), trop petit pour toute l'app, algèbre comprise. */
 const http = require("http"), fs = require("fs"), path = require("path");
@@ -49,6 +51,7 @@ function marcher() {
     if (ch && lab && !ch.classList.contains("placer") && bc.bottom - bl.top > bz.height + 1) f("le nom de l'étape et la case ne tiennent pas ensemble");
     if (be && be.bottom > bz.top + 1) f("l'énoncé déborde sur la zone de travail");
     if (document.documentElement.scrollWidth > innerWidth + 1) f("défilement horizontal (" + document.documentElement.scrollWidth + " px)");
+    for (const x of document.querySelectorAll("#barre .nav, .xtete > *, .enonce svg, #active .btn, #active .saisie, #active .trous, #clavier button")) { const b = box(x); if (b.width && (b.right > innerWidth + 0.5 || b.left < -0.5)) { f("« " + (x.textContent.trim().slice(0, 20) || x.tagName) + " » dépasse de l'écran (" + Math.round(b.right) + " > " + innerWidth + ")"); break; } }
     const tri = en && en.querySelector("svg.tri"), rep = en && en.querySelector("svg.repere, svg[data-repere]");
     if (tri) {
       if (box(tri).height < 79.5) f("triangle trop petit (" + Math.round(box(tri).height) + " px)");
@@ -65,6 +68,8 @@ function marcher() {
   };
   const bonneLigne = () => {
     const et = Q.etapes[Q.k], type = (et && et.type) || Q.exo.type;
+    // P5, P6, P7, géométrie, bases : la ligne attendue est écrite avec ou sans le nom devant la case (« Δ = »)
+    if (et && et.p5 && !et.trig) { const p = et.prefixe || ""; return (p && et.attendu.startsWith(p) ? et.attendu.slice(p.length) : et.attendu).replace(/−/g, "-"); }
     if (et && et.p5) return et.attendu.slice((et.prefixe || "").length).replace(/^.*[=≈] /, et.type === "calcul" || et.sorte === "calc" ? "" : "").replace(/−/g, "-");
     const t = type === "equation" ? MM.expr.ecrireEquation(MM.etapes.prochaine(Q.prev, et.forme)) : type === "expression" ? MM.expr.ecrireCote(MM.etapes.attenduExpr(Q.prev, et.forme)) : MM.nombres.prochaine(Q.prev, et.forme);
     return t.replace(/−/g, "-").replace(/÷/g, "/");
@@ -72,7 +77,8 @@ function marcher() {
   const repondre = () => {
     const et = Q.etapes[Q.k];
     if (Q.trous) { if (!Q.trous.coefs) return false; const v = ["a", "b", "c"].map(k => MM.F(Q.p5[k]).texte().replace(/−/g, "-")); document.querySelectorAll("input.trou").forEach((c, i) => { c.value = v[i]; }); lireTrous(); validerLigne(); return true; }
-    if (!et || et.type === "placer") return false;
+    if (!et) return false;
+    if (et.type === "placer") { const m = /\(\s*([−-]?\d+)\s*[;,]\s*([−-]?\d+)\s*\)/.exec(et.attendu); if (!m) return false; Q.candidat = { x: Number(m[1].replace("−", "-")), y: Number(m[2].replace("−", "-")) }; validerLigne(); return true; }
     if (et.type === "choix") { choisir(et.attendu); return true; }
     const c = $("#champ"); if (!c) return false;
     c.value = Q.brouillon = bonneLigne(); validerLigne(); return true;
@@ -86,17 +92,31 @@ function marcher() {
       for (let i = 0; i < X.exos.length; i++) {
         X.i = i; Q = null; ouvrirExo(null);
         if (!Q) { fautes.push(id + " " + s + " exercice " + (i + 1) + " : ne s'ouvre pas"); continue; }
-        for (let k = 0; k < 14 && !Q.fini; k++) {
+        for (let k = 0; k < 24 && !Q.fini; k++) {
           renderExo(); mesurer(id + " " + s + " · exercice " + (i + 1) + " (" + Q.exo.gen + Q.exo.niveau + ")");
           if (Q.mode === "diag" || Q.mode === "seul" || (Q.mode === "controle" && !Q.etapes.length)) break;
           const avant = Q.k + "|" + Q.acceptees.length;
           if (!repondre() || Q.k + "|" + Q.acceptees.length === avant) break;
         }
+        if (!Q.fini && Q.etapes.length) fautes.push(id + " " + s + " · exercice " + (i + 1) + " (" + Q.exo.gen + Q.exo.niveau + ") : parcours arrêté à l'étape " + (Q.k + 1) + " sur " + Q.etapes.length);
       }
     }
   }
   if (window.__toasts.some(t => /indisponible/.test(t))) fautes.push("« Exercice indisponible » affiché");
   return { fautes, couverture };
+}
+
+/* Les pages hors exercice : l'accueil tout déplié, chaque leçon, chaque méthode. */
+async function pages() {
+  const fautes = [], voir = ou => {
+    const a = $("#app"); plier(true);
+    if (a.scrollWidth > a.clientWidth + 1) fautes.push(ou + " : défilement horizontal (" + a.scrollWidth + " > " + a.clientWidth + ")");
+    for (const x of document.querySelectorAll("#barre .nav, #app button, #app svg, #app h1, #app h2, #app p")) { const b = x.getBoundingClientRect(); if (b.width && (b.right > innerWidth + 0.5 || b.left < -0.5)) { fautes.push(ou + " : « " + (x.textContent.trim().slice(0, 30) || x.tagName) + " » dépasse de l'écran"); break; } }
+  };
+  Q = null; X = null; aller("accueil"); voir("accueil"); let n = 1;
+  for (const id of Object.keys(PA.CONTENU)) for (const l of PA.lecons(id)) { SEANCE = SEANCE || {}; SEANCE.leconNouvelle = null; await ouvrirLecon(id, l); if (vue !== "lecon") { fautes.push("leçon " + l + " : ne s'ouvre pas"); continue; } voir("leçon " + l); n++; }
+  for (const g of PA.REVISION) { ouvrirMethode(g.id); voir("méthode " + g.id); n++; }
+  aller("accueil"); return { fautes, n };
 }
 
 (async () => {
@@ -111,14 +131,15 @@ function marcher() {
     if (T.pc) await page.evaluate(() => { clavierPC = true; });          // sur PC, le clavier maths affiché : le cas le plus serré
     const r = await page.evaluate(marcher);
     const n = Object.values(r.couverture).reduce((a, b) => a + b, 0); mesures += n;
-    const fautes = [...new Set(r.fautes)].concat(erreurs.map(e => "erreur JavaScript : " + e));
-    console.log((fautes.length ? "✗ " : "✓ ") + T.w + " × " + T.h + " (" + T.nom + ") : " + n + " écrans mesurés, " + Object.keys(r.couverture).length + " séries");
+    const h = await page.evaluate(pages); mesures += h.n;
+    const fautes = [...new Set(r.fautes)].concat(h.fautes, erreurs.map(e => "erreur JavaScript : " + e));
+    console.log((fautes.length ? "✗ " : "✓ ") + T.w + " × " + T.h + " (" + T.nom + ") : " + n + " écrans mesurés, " + Object.keys(r.couverture).length + " séries, " + h.n + " pages");
     for (const f of fautes.slice(0, 12)) console.log("    " + f);
     if (fautes.length > 12) console.log("    … et " + (fautes.length - 12) + " autres");
     ko += fautes.length ? 1 : 0;
     // quelques écrans gardés pour les regarder
-    for (const [p, s, k] of [["P13", "guide2", 3], ["P13", "semi", 2], ["P7", "guide", 1], ["P5", "guide", 1], ["P6", "guide", 0]]) {
-      await page.evaluate(([p, s, k]) => { lancer(p, s); X.i = 0; Q = null; ouvrirExo(null); for (let j = 0; j < k && !Q.fini; j++) { const et = Q.etapes[Q.k]; if (Q.trous && Q.trous.coefs) { const v = ["a", "b", "c"].map(c => MM.F(Q.p5[c]).texte().replace(/−/g, "-")); document.querySelectorAll("input.trou").forEach((c, i) => { c.value = v[i]; }); lireTrous(); validerLigne(); } else if (et.type === "choix") choisir(et.attendu); else if (et.p5) { $("#champ").value = Q.brouillon = et.attendu.slice((et.prefixe || "").length).replace(/^.*[=≈] /, "").replace(/−/g, "-"); validerLigne(); } } renderExo(); }, [p, s, k]);
+    for (const [p, s, k] of [["P12", "guide", 0], ["P12", "semi", 0], ["P13", "guide2", 3], ["P13", "semi", 2], ["P7", "guide", 1], ["P5", "guide", 1], ["P6", "guide", 0]]) {
+      await page.evaluate(([p, s, k]) => { lancer(p, s); X.i = p === "P12" ? 4 : 0; Q = null; ouvrirExo(null); for (let j = 0; j < k && !Q.fini; j++) { const et = Q.etapes[Q.k]; if (Q.trous && Q.trous.coefs) { const v = ["a", "b", "c"].map(c => MM.F(Q.p5[c]).texte().replace(/−/g, "-")); document.querySelectorAll("input.trou").forEach((c, i) => { c.value = v[i]; }); lireTrous(); validerLigne(); } else if (et.type === "choix") choisir(et.attendu); else if (et.geo) { $("#champ").value = Q.brouillon = et.attendu.replace(/−/g, "-"); validerLigne(); } else if (et.p5) { $("#champ").value = Q.brouillon = et.attendu.slice((et.prefixe || "").length).replace(/^.*[=≈] /, "").replace(/−/g, "-"); validerLigne(); } } renderExo(); }, [p, s, k]);
       await page.screenshot({ path: `${SHOTS}/${MOT.MOTEUR}-${T.w}x${T.h}-${p}-${s}.png` });
     }
     await ctx.close();

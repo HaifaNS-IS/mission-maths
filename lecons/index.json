@@ -90,6 +90,12 @@
       "palier": "P13",
       "version": "1.0",
       "fichier": "lecons/LECO-N13-C.json"
+    },
+    {
+      "pack_id": "LECO-N12-A",
+      "palier": "P12",
+      "version": "1.0",
+      "fichier": "lecons/LECO-N12-A.json"
     }
   ]
 }

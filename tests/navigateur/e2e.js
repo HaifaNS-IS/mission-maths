@@ -1072,6 +1072,70 @@ const code = async (page, chiffres) => { for (const k of chiffres) await page.ge
     await p.fill("#champ", t); await p.press("#champ", "Enter"); await pause(80); egal(await p.evaluate(() => Q.journal[0].statut), "juste", t); egal(await p.locator(".enonce svg.tri").count(), 1);
     await p.evaluate(() => aller("accueil"));
   });
+  /* ================= lot 5b : P12 Pythagore ================= */
+  /* La bonne réponse de l'étape en cours : un bouton, ou la ligne tapée au clavier maths (le nombre, puis la racine). */
+  const etapePyth = async page => { const [type, t] = await page.evaluate(() => { const e = Q.etapes[Q.k]; return [e.type, e.attendu]; }); type === "choix" ? await toucheChoix(page, t) : await ligne(page, t); };
+  await verif("P12 chez l'élève : ouvert d'office sans changer le palier actuel ; leçon, 3 séries, examen fermé", async () => {
+    await pe.evaluate(() => { SEANCE.leconNouvelle = null; aller("accueil"); });
+    const avant = await pe.evaluate(() => P.palierActuel(prog())); await ouvrirPalier(pe, "P12");
+    const t = await pe.textContent("details[data-k='P12']");
+    vrai(/En cours/.test(await pe.textContent("details[data-k='P12'] > summary")), t.slice(0, 200)); egal(await pe.locator("details[data-k='P12'] .etape").count(), 5);
+    vrai(/Fermé : finis les 3 séries/.test(t) && /repérer l'hypoténuse/.test(t) && !/Bientôt/.test(t), t); egal(await pe.evaluate(() => P.palierActuel(prog())), avant);
+    vrai(await pasDeDefilementHorizontal(pe)); egal((await petitsBoutons(pe)).join(" | "), "");
+  });
+  await verif("leçon P12 : le triangle est dessiné, le piège additionne au lieu de soustraire, 2 questions, fiche dans le mémo", async () => {
+    await pe.locator("details[data-k='P12'] .etape").nth(0).tap(); await attendre(() => pe.evaluate(() => vue === "lecon"), 5000, "leçon P12");
+    egal(await pe.textContent("h1"), "Pythagore"); egal(await pe.locator("#app svg.tri").count(), 1); egal(await pe.locator("#app svg.tri .arc").count(), 0, "arc d'angle dessiné");
+    const p = await pe.textContent(".bloc.piege"); vrai(/² \+ \d+²/.test(p) && /² − \d+²/.test(p), p); vrai(await pasDeDefilementHorizontal(pe));
+    await pe.getByRole("button", { name: "Tout déplier" }).tap(); await pe.screenshot({ path: SHOTS + "/14-lecon-p12.png", fullPage: true });
+    await pe.getByRole("button", { name: "Faire les 2 questions" }).tap();
+    for (let i = 0; i < 2; i++) { for (let k = 0; k < 4 && !(await pe.evaluate(() => Q.fini)); k++) await etapePyth(pe); vrai(await pe.evaluate(() => Q.fini), "question " + (i + 1)); await suite(pe); }
+    egal(await pe.textContent("h1"), "Leçon terminée"); vrai(await pe.evaluate(() => !!prog().P12.fait.lecon), "leçon pas cochée");
+    await pe.evaluate(() => aller("accueil")); vrai(/on additionne les carrés/.test(await pe.textContent("details[data-k='memo']")), "fiche absente du mémo");
+  });
+  await verif("P12 guidé, un côté : mauvais bouton puis un plus → « Hypoténuse mal repérée », sans la valeur juste ; puis c² − a², le nombre, la racine ; tout visible à 3 tailles", async () => {
+    await exoP(pe, "P12", "guide", "ptri", 2, 3); vrai(/Hypoténuse² = côté²/.test(await pe.textContent(".enonce")), "formule absente avec aide");
+    const x = await pe.evaluate(() => { const [h, p] = Q.etapes; return { bon: h.cote, faux: h.choix.find(c => c !== h.cote), a: p.a, b: p.b, carre: p.attendu, r: Q.exo.reponseTexte.split(" = ").pop() }; });
+    await toucheChoix(pe, x.faux); egal(await titreFb(pe), "Hypoténuse mal repérée"); vrai(!(await pe.textContent("#fb")).includes(x.bon), "l'hypoténuse est donnée"); await toucheChoix(pe, x.bon);
+    egal(await pe.evaluate(() => Q.etapes[Q.k].sorte), "pyth"); vrai(await pe.locator('#clavier button[data-k="√"]').count(), "touche √ absente");
+    await vus(pe, "grand"); await pe.screenshot({ path: SHOTS + "/14-pyth-clavier.png" });
+    await pe.setViewportSize({ width: 375, height: 667 }); await pause(150); await vus(pe, "petit"); await pe.setViewportSize({ width: 358, height: 581 }); await pause(150); await vus(pe, "téléphone de l'élève"); await pe.screenshot({ path: SHOTS + "/14-pyth-eleve.png" }); await pe.setViewportSize(TELEPHONE.viewport); await pause(100);
+    await ligne(pe, x.a + "²+" + x.b + "²"); egal(await titreFb(pe), "Hypoténuse mal repérée"); vrai(!new RegExp("(^|\\D)" + x.carre + "(\\D|$)").test(await pe.textContent("#fb")), "valeur juste donnée"); await vider(pe);
+    await ligne(pe, x.a + "²-" + x.b + "²"); vrai(/Continue/.test(await pe.textContent("#fb")), await pe.textContent("#fb"));
+    // « Reprendre » : même exercice, même étape, sa ligne gardée
+    const ou = () => pe.evaluate(() => [Q.exo.enonce, Q.k, Q.acceptees.length].join("|")), avant = await ou(); await pe.tap("#bRetour"); await pe.evaluate(() => aller("accueil")); await pe.tap("#bReprendre"); egal(await ou(), avant);
+    await ligne(pe, x.carre); egal(await pe.evaluate(() => Q.etapes[Q.k].sorte), "racine"); await ligne(pe, x.carre); egal(await titreFb(pe), "Racine oubliée"); await vider(pe);
+    await ligne(pe, x.r); vrai(await pe.evaluate(() => Q.fini), "racine refusée"); await pe.screenshot({ path: SHOTS + "/14-pyth-fini.png" });
+  });
+  await verif("P12, longueur non entière : √ exacte → l'arrondi est demandé, sans faute comptée ; le centième termine ; le signe ≈ s'affiche", async () => {
+    await exoP(pe, "P12", "semi", "ptri", 3, 5); const x = await pe.evaluate(() => ({ carre: Q.etapes[0].attendu, r: Q.exo.reponseTexte.split("≈ ").pop() })); await ligne(pe, x.carre);
+    vrai(/≈/.test(await pe.textContent("#active .pre")), await pe.textContent("#active")); await ligne(pe, "√" + x.carre); vrai(/arrondie au centième/.test(await pe.textContent("#fb")), await pe.textContent("#fb")); vrai(!(await pe.evaluate(() => Q.fini)), "√ seule finit l'exercice");
+    await ligne(pe, x.r); vrai(await pe.evaluate(() => Q.fini && Q.journal.every(l => l.juste !== false)), "arrondi refusé, ou faute comptée");
+    await exoP(pe, "P12", "seul", "ptri", 4, 5); vrai(!/Hypoténuse²/.test(await pe.textContent(".enonce")), "formule visible sans aide"); egal(await pe.evaluate(() => Q.mode + Q.etapes.length), "controle2");
+  });
+  await verif("examen P12 : 10 questions, tout juste → P12 validé dans la base, FINAL reste fermé, le palier actuel ne bouge pas", async () => {
+    const avant = await pe.evaluate(() => P.palierActuel(prog()));
+    await pe.evaluate(() => { const o = clone(prog()); o.P12 = PA.completerPalier(o.P12, "P12"); for (const s of PA.ordre("P12")) if (s !== "examen") o.P12.fait[s] = true; ecrirePaliers(o); aller("accueil"); lancer("P12", "examen"); });
+    egal(await pe.evaluate(() => X.exos.length + " " + Q.mode), "10 controle");
+    for (let i = 0; i < 10; i++) { for (let k = 0; k < 4 && !(await pe.evaluate(() => Q.fini)); k++) await etapePyth(pe); vrai(await pe.evaluate(() => Q.fini), "question " + (i + 1) + " : " + await pe.evaluate(() => Q.exo.enonce)); if (i === 3) await pe.screenshot({ path: SHOTS + "/14-examen.png" }); await suite(pe); }
+    egal(await pe.textContent("h1"), "Palier P12 validé !");
+    const d = await attendre(async () => { const x = await lireBase("suivi/app"); return x && x.paliers && x.paliers.P12 && x.paliers.P12.statut === "valide" ? x.paliers : null; }, 8000, "P12 validé dans la base");
+    egal(d.P12.meilleurExamen, 100); egal(d.FINAL ? d.FINAL.statut : "verrouille", "verrouille"); egal(await pe.evaluate(() => P.palierActuel(prog())), avant);
+  });
+  await verif("PC de l'élève : « 4^2+5^2 » puis « AC = √41 ≈ 6,40 » au clavier physique, comme sur sa copie", async () => {
+    const p = pc.page; await p.evaluate(() => { lancer("P12", "seul"); X.exos[0] = { gen: "ptri", niveau: 3, graine: 7 }; ouvrirExo(null); });
+    const x = await p.evaluate(() => ({ a: Q.etapes[0].a, b: Q.etapes[0].b, r: Q.exo.reponseTexte })), entre = async t => { await p.fill("#champ", t); await p.press("#champ", "Enter"); await pause(80); };
+    await entre(x.a + "^2+" + x.b + "^2"); await entre(String(x.a * x.a + x.b * x.b)); await entre(x.r); vrai(await p.evaluate(() => Q.fini && Q.journal.every(j => j.statut !== "faux")), x.r + " → " + await p.evaluate(() => JSON.stringify(Q.journal)));
+    egal(await p.locator(".enonce svg.tri").count(), 1); await p.evaluate(() => aller("accueil"));
+  });
+  await verif("B1 : à la 5e erreur, la ligne à recopier est dans la forme demandée, et l'app l'accepte (4/3 → 1,33, et non 4 ÷ 3)", async () => {
+    for (const [g, n, forme] of [["fdec", 2, /^−?\d+,\d\d$/], ["frac", 1, /^\d+(\/\d+)?$/]]) {
+      await exoP(pe, "B1", "guide", g, n, 4); for (let k = 0; k < 3; k++) { await vider(pe); await ligne(pe, String(91 + k)); }
+      for (let k = 0; k < 2; k++) { await pe.evaluate(() => { const c = [...document.querySelectorAll("input.trou")]; if (c.length) c.forEach(x => { x.value = "97"; }); else document.querySelector("#champ").value = "97"; validerLigne(); }); await pause(60); }
+      const r = await pe.evaluate(() => Q.recopie); vrai(r && forme.test(r), g + " : " + r); await ligne(pe, r); vrai(await pe.evaluate(() => Q.fini), "ligne recopiée refusée : " + r);
+    }
+    await pe.evaluate(() => aller("accueil"));
+  });
   await verif("D104 : en P5, sous l'explication DELTA-SQ, « Revoir B2 » ouvre la leçon B2 ; « Reprendre » ramène à l'exercice de P5", async () => {
     await pp.evaluate(() => aller("accueil"));
     await exoP(pp, "P5", "guide", "eq2ref", 1, 0);
@@ -1102,6 +1166,8 @@ const code = async (page, chiffres) => { for (const k of chiffres) await page.ge
     vrai(/Validé/.test(ligneB1) && /100 %/.test(ligneB1), ligneB1);
     const ligneP13 = await pp.evaluate(() => { const tr = [...document.querySelectorAll("tr")].find(t => /P13 · Trigonométrie/.test(t.textContent)); return tr ? tr.textContent : ""; });
     vrai(/Validé/.test(ligneP13) && /100 %/.test(ligneP13), ligneP13);
+    const ligneP12 = await pp.evaluate(() => { const tr = [...document.querySelectorAll("tr")].find(t => /P12 · Pythagore/.test(t.textContent)); return tr ? tr.textContent : ""; });
+    vrai(/Validé/.test(ligneP12) && /100 %/.test(ligneP12), ligneP12);
     await pp.evaluate(() => aller("accueil"));
   });
   /* ================= clé oubliée, lien abîmé, refus de la base ================= */

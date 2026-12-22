@@ -30,8 +30,8 @@
     { id: "B1", nom: "Fractions", resume: "Simplifier, le signe d'une fraction, fraction et décimal." }
   ];
   const estBase = id => BASES.some(b => b.id === id);
-  /* Lot 5a (D113, Kevin, 21/12) : un palier de la chaîne ouvert d'office. Comme une base : le valider ne change ni le palier actuel, ni le suivant. */
-  const LIBRES = ["P13"];
+  /* Lot 5 (D113, Kevin, 21/12) : P13, puis P12, des paliers de la chaîne ouverts d'office. Comme une base : le valider ne change ni le palier actuel, ni le suivant. */
+  const LIBRES = ["P12", "P13"];
   const estLibre = id => estBase(id) || LIBRES.includes(id);
   const STATUTS = { verrouille: "Verrouillé", en_cours: "En cours", valide: "Validé", a_consolider: "À consolider" };
   const PARCOURS = ["lecon", "guide", "semi", "seul", "examen"];         // l'ordre d'un palier

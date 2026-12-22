@@ -1,0 +1,40 @@
+{
+  "pack_id": "LECO-N12-A",
+  "categorie": "lecon",
+  "palier": "P12",
+  "niveau": 4,
+  "version": "1.0",
+  "source": "Mission Maths, lot 5b : fiche « Théorème de Pythagore » de la prof (photo du 25/11)",
+  "verifie_le": "2026-12-22",
+  "statut": "vérifié (script)",
+  "lecon": {
+    "id": "pythagore",
+    "titre": "Pythagore",
+    "duree_min": 4,
+    "idee": "L'hypoténuse est en face de l'angle droit : c'est le plus long côté.",
+    "exemple": {
+      "gen": "ptri",
+      "niveau": 2,
+      "graine": 1
+    },
+    "piege": {
+      "code": "HYPO",
+      "parade": "Pose le doigt sur l'angle droit : l'hypoténuse est en face."
+    },
+    "a_toi": [
+      {
+        "gen": "hypo",
+        "niveau": 1
+      },
+      {
+        "gen": "ptri",
+        "niveau": 1
+      }
+    ],
+    "fiche": {
+      "id": "F-P12-PYTH",
+      "texte": "Hypoténuse cherchée : on additionne les carrés ; petit côté cherché : on soustrait."
+    }
+  },
+  "questions": []
+}
