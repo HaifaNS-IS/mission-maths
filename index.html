@@ -189,6 +189,8 @@ mark.pointe{background:transparent;color:inherit;border:2.5px solid var(--trap);
 .repere.actif{cursor:crosshair;border:2px solid var(--primary);border-radius:12px;background:var(--surface)}
 .enonce .figure .repere{max-width:300px}
 .enonce.compact .figure .repere{max-height:clamp(130px,calc(100vh - 545px),300px);max-height:clamp(130px,calc(100dvh - 545px),300px);width:auto;max-width:100%}
+/* le repère à toucher garde le bouton Valider à l'écran (ajusterFigure règle --rep) */
+.placer .repere{width:var(--rep,100%);height:var(--rep,auto)}
 .placer{display:flex;flex-direction:column;align-items:center;gap:8px}
 .tri{display:block;width:100%;max-width:320px;margin:4px auto}
 .tri text{font-family:var(--f-display),system-ui,sans-serif;font-size:15px;font-weight:600;fill:var(--ink)}
@@ -198,7 +200,22 @@ mark.pointe{background:transparent;color:inherit;border:2.5px solid var(--trap);
 .tri .droit{fill:none;stroke:var(--muted);stroke-width:1.5}
 .tri .arc{fill:none;stroke:var(--primary);stroke-width:3;stroke-linecap:round}
 .enonce .figure .tri{max-width:300px}
+/* v0.8.1 : clavier ouvert, la ligne à écrire garde sa place sous l'énoncé (ajusterFigure rapetisse la figure s'il le faut).
+   Grand écran : l'énoncé au-dessus de la figure. Écran court (700 px ou moins) : la figure passe à droite de l'énoncé. */
 .enonce.compact .figure .tri{max-height:clamp(116px,calc(100vh - 560px),190px);max-height:clamp(116px,calc(100dvh - 560px),190px);width:auto;max-width:100%}
+@media (max-height:700px){
+.enonce.compact.acote .in{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:10px;align-items:center;padding:4px 16px}
+.enonce.compact.acote .mscroll,.enonce.compact.acote .formules{grid-column:1}
+.enonce.compact.acote .figure{grid-column:2;grid-row:1 / span 2}
+.enonce.compact.acote .formules{white-space:normal;overflow:visible}
+.enonce.compact.acote .formules span,.enonce.compact.acote .mscroll .m{display:block}.enonce.compact.acote .sep{display:none}
+.enonce.compact.acote .m .c{white-space:normal}
+/* hauteur : ce que laisse l'écran, et assez étroit pour garder 150 px de texte à gauche (0,656 = 164 ÷ 250, les proportions du triangle) */
+.enonce.compact.acote .figure .tri{height:min(clamp(84px,calc(100vh - 470px),150px),calc((100vw - 192px) * .656));height:min(clamp(84px,calc(100dvh - 470px),150px),calc((100vw - 192px) * .656));width:auto;max-height:none;max-width:none;margin:0}
+.enonce.compact.acote .tri text{font-size:19px}.enonce.compact.acote .tri text.q{font-size:22px}
+.enonce.compact.acote .figure .repere{height:min(clamp(110px,calc(100vh - 440px),220px),calc(100vw - 200px));height:min(clamp(110px,calc(100dvh - 440px),220px),calc(100vw - 200px));width:auto;max-height:none;max-width:none;margin:0}
+#clavier{padding-top:6px;padding-bottom:calc(6px + env(safe-area-inset-bottom,0px))}#clavier .in{gap:4px}#clavier button{min-height:44px}
+}
 #clavier button.fn{font-size:1.05rem;font-weight:600}
 .choix{display:flex;flex-wrap:wrap;gap:8px}
 .choix .btn{flex:1 1 30%;min-height:48px}
@@ -276,42 +293,42 @@ input[type=text],input[type=date]{font:inherit;color:var(--ink);background:var(-
 </div>
 <div id="toast" class="hidden" role="status"></div>
 
-<script src="js/fraction.js?v=0.8.0"></script>
-<script src="js/expr.js?v=0.8.0"></script>
-<script src="js/saisie.js?v=0.8.0"></script>
-<script src="js/etapes.js?v=0.8.0"></script>
-<script src="js/diag.js?v=0.8.0"></script>
-<script src="js/outils.js?v=0.8.0"></script>
-<script src="js/nombres.js?v=0.8.0"></script>
-<script src="js/gen/algebre.js?v=0.8.0"></script>
-<script src="js/gen/nombres.js?v=0.8.0"></script>
-<script src="js/second.js?v=0.8.0"></script>
-<script src="js/gen/second.js?v=0.8.0"></script>
-<script src="js/geo.js?v=0.8.0"></script>
-<script src="js/gen/geo.js?v=0.8.0"></script>
-<script src="js/gen/bases.js?v=0.8.0"></script>
-<script src="js/trigo.js?v=0.8.0"></script>
-<script src="js/repere.js?v=0.8.0"></script>
-<script src="js/affine.js?v=0.8.0"></script>
-<script src="js/gen/affine.js?v=0.8.0"></script>
-<script src="js/triangle.js?v=0.8.0"></script>
-<script src="js/trigono.js?v=0.8.0"></script>
-<script src="js/gen/trigono.js?v=0.8.0"></script>
-<script src="js/aide.js?v=0.8.0"></script>
-<script src="js/lecon.js?v=0.8.0"></script>
-<script src="js/progression.js?v=0.8.0"></script>
-<script src="js/parcours.js?v=0.8.0"></script>
-<script src="js/rapport.js?v=0.8.0"></script>
-<script src="js/file.js?v=0.8.0"></script>
-<script src="js/config.js?v=0.8.0"></script>
-<script src="js/base.js?v=0.8.0"></script>
+<script src="js/fraction.js?v=0.8.1"></script>
+<script src="js/expr.js?v=0.8.1"></script>
+<script src="js/saisie.js?v=0.8.1"></script>
+<script src="js/etapes.js?v=0.8.1"></script>
+<script src="js/diag.js?v=0.8.1"></script>
+<script src="js/outils.js?v=0.8.1"></script>
+<script src="js/nombres.js?v=0.8.1"></script>
+<script src="js/gen/algebre.js?v=0.8.1"></script>
+<script src="js/gen/nombres.js?v=0.8.1"></script>
+<script src="js/second.js?v=0.8.1"></script>
+<script src="js/gen/second.js?v=0.8.1"></script>
+<script src="js/geo.js?v=0.8.1"></script>
+<script src="js/gen/geo.js?v=0.8.1"></script>
+<script src="js/gen/bases.js?v=0.8.1"></script>
+<script src="js/trigo.js?v=0.8.1"></script>
+<script src="js/repere.js?v=0.8.1"></script>
+<script src="js/affine.js?v=0.8.1"></script>
+<script src="js/gen/affine.js?v=0.8.1"></script>
+<script src="js/triangle.js?v=0.8.1"></script>
+<script src="js/trigono.js?v=0.8.1"></script>
+<script src="js/gen/trigono.js?v=0.8.1"></script>
+<script src="js/aide.js?v=0.8.1"></script>
+<script src="js/lecon.js?v=0.8.1"></script>
+<script src="js/progression.js?v=0.8.1"></script>
+<script src="js/parcours.js?v=0.8.1"></script>
+<script src="js/rapport.js?v=0.8.1"></script>
+<script src="js/file.js?v=0.8.1"></script>
+<script src="js/config.js?v=0.8.1"></script>
+<script src="js/base.js?v=0.8.1"></script>
 <script>
 "use strict";
 /* Mission Maths — écrans, navigation, synchro. Issu de Mission Logique v0.1.1 (synchro, espace parent à code, panneaux dépliables).
    Lot 1 bis : site statique (GitHub Pages), base Firebase, appairage par clé de famille (lien élève, lien parent).
    Lot 2 : paliers P0 à P4, échelle d'aide (D37 à D40), examen de palier, remédiation, diagnostic, cadre d'attention.
    Lot 3 : palier P5 (second degré) : a, b, c en trois cases, Δ, nombre de solutions, √Δ, x₁ et x₂, jugés à partir de SES valeurs. */
-const APP_VERSION = "0.8.0";
+const APP_VERSION = "0.8.1";
 const RACINE = "suivi/app";                         // sous familles/<clé>/ : espace commun aux appareils de la famille
 const PIN_DEFAUT = "48a126798de6eb4e6312ca9a21493040ae7526d622e7d4a94baf1415000b528a";
 const E = MM.expr, T = MM.etapes, D = MM.diag, GEN = MM.gen, P = MM.progression, R = MM.rapport, O = MM.outils, L = MM.lecon;
@@ -672,7 +689,7 @@ function renderAccueil() {
       ${fiches.length ? `<ul class="fiches">${fiches.map(f => `<li>${esc(f)}</li>`).join("")}</ul>` : '<p class="sub">Chaque leçon terminée ajoute ici sa fiche réflexe.</p>'}
     </details>
     <button class="linkbtn" onclick="ouvrirParent()">Espace parent</button>
-    <p class="note">Mission Maths ${APP_VERSION} · lot 5a : trigonométrie (P13) ; lot B : bases B2 et B1 ; lot 4a : repère, P6 et P7, leçons de P8, P10 et P11 ; révision G1 à G7.</p></div>`;
+    <p class="note">Mission Maths ${APP_VERSION} · lot 5a : trigonométrie (P13), affichage des petits écrans ; lot B : bases B2 et B1 ; lot 4a : repère, P6 et P7, leçons de P8, P10 et P11 ; révision G1 à G7.</p></div>`;
   suivrePanneaux();
 }
 
@@ -1024,7 +1041,7 @@ function renderExo() {
   const titre = sp.jumeau ? "Exercice jumeau · sans aide" : (PA.estLecon(X.section) ? "À toi" : PA.NOMS[X.section] || "À toi") + " · " + (X.section === "diagnostic" ? "question " : "exercice ") + (X.i + 1) + " sur " + n;
   $("#focus").innerHTML = `
     <div class="xtete"><span class="titre">${esc(titre)}</span>${barreBloc()}<div class="dots" aria-hidden="true">${dots}</div></div>
-    <div class="enonce${cv && !Q.fini ? " compact" : ""}"><div class="in"><div class="cons">${esc(exo.consigne)}</div><div class="mscroll">${maths(exo.enonce)}</div>${exo.figure ? `<div class="figure">${dessin(exo.figure, "Repère avec le point " + (exo.nom || ""))}</div>` : ""}${exo.formules && Q.mode !== "diag" && !(exo.formulesAide && (Q.mode === "controle" || Q.mode === "seul")) ? `<div class="formules">${esc(typeof exo.formules === "string" ? exo.formules : "Δ = b² − 4ac · x = (−b ± √Δ) ÷ 2a")}</div>` : ""}</div></div>
+    <div class="enonce${cv && !Q.fini ? " compact" : ""}${exo.figure ? " acote" : ""}"><div class="in"><div class="cons">${esc(exo.consigne)}</div><div class="mscroll">${exo.figure && exo.figure.tri ? exo.enonce.split(" ; ").map(maths).join('<i class="sep"> ; </i>') : maths(exo.enonce)}</div>${exo.figure ? `<div class="figure">${dessin(exo.figure, "Repère avec le point " + (exo.nom || ""))}</div>` : ""}${exo.formules && Q.mode !== "diag" && !(exo.formulesAide && (Q.mode === "controle" || Q.mode === "seul")) ? `<div class="formules">${(typeof exo.formules === "string" ? exo.formules : "Δ = b² − 4ac · x = (−b ± √Δ) ÷ 2a").split(" · ").map(f => "<span>" + esc(f) + "</span>").join('<i class="sep"> · </i>')}</div>` : ""}</div></div>
     <div id="lignes"><div class="in">${corps}<div id="fb" aria-live="polite">${Q.fini ? "" : fbHTML()}</div>${fin}</div></div>
     ${cv && !Q.fini ? clavierHTML() : ""}`;
   brancherClavier(); brancherRepere();
@@ -1049,9 +1066,28 @@ function cadrer(versBas) {
   const z = $("#lignes"); if (!z) return;
   if (Q.fini) { z.scrollTop = 0; const s = $("#suite"); if (s) s.scrollIntoView({ block: "nearest" }); return; }
   const a = $("#active"); if (!a) return;
-  const avant = Q.exo && Q.exo.figure ? null : a.previousElementSibling;      // une figure dans l'énoncé : la ligne active tout en haut
-  z.scrollTop = Math.max(0, (avant || a).offsetTop - z.offsetTop - 8);
+  const cible = ajusterFigure(z, a), besoin = cible ? cible.getBoundingClientRect().bottom - a.getBoundingClientRect().top : 0;
+  const marge = Math.max(0, Math.min(8, Math.floor(z.clientHeight - besoin - 2)));       // 8 px au-dessus de la ligne, moins si la place manque ; 2 px de réserve en bas
+  let avant = Q.exo && Q.exo.figure ? null : a.previousElementSibling;        // une figure dans l'énoncé : la ligne active tout en haut
+  if (avant && a.offsetTop + a.offsetHeight - avant.offsetTop + 8 > z.clientHeight) avant = null;    // v0.8.1 : la ligne d'avant seulement s'il reste la place
+  z.scrollTop = Math.max(0, z.scrollTop + (avant || a).getBoundingClientRect().top - z.getBoundingClientRect().top - (avant ? 8 : marge));
   if (versBas) { const f = $("#fb"); if (f && f.firstElementChild) f.firstElementChild.scrollIntoView({ block: "nearest" }); }
+}
+/* v0.8.1 : clavier ouvert, la ligne à écrire (son nom, sa consigne, la case) doit tenir sous l'énoncé : sinon, la figure rapetisse jusqu'à un plancher.
+   Le repère à toucher (P6, P7) rapetisse aussi, pour garder le bouton Valider à l'écran. */
+function ajusterFigure(z, a) {
+  const pl = a.querySelector(".placer"), e = pl ? null : document.querySelector(".enonce.compact");
+  const svg = pl ? pl.querySelector("svg") : e && e.querySelector(".figure svg");
+  const cible = pl ? pl.querySelector(".btn") || pl : a.querySelector(".saisie, .choix, .trous") || a;
+  if (!svg) return cible;
+  if (pl) pl.style.removeProperty("--rep"); else svg.style.height = "";
+  // le nom de l'étape, sa consigne et la case (ou le bouton Valider du repère) ; « Un indice » peut rester en dessous
+  const manque = () => cible.getBoundingClientRect().bottom - a.getBoundingClientRect().top + 6 - z.clientHeight;
+  if (manque() > 0) {
+    const v = Math.max(pl ? 200 : svg.classList.contains("tri") ? 80 : 110, svg.getBoundingClientRect().height - manque()) + "px";
+    if (pl) pl.style.setProperty("--rep", v); else svg.style.height = v;          // le repère à toucher reste carré : le point tombe où il touche
+  }
+  return cible;
 }
 function majFb() { const f = $("#fb"); if (f) f.innerHTML = fbHTML(); cadrer(true); }
 

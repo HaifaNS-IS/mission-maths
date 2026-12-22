@@ -1028,14 +1028,15 @@ const code = async (page, chiffres) => { for (const k of chiffres) await page.ge
     await pe.evaluate(() => { SEANCE.leconNouvelle = null; lancer("P13", "lecon2"); }); await attendre(() => pe.evaluate(() => vue === "lecon"), 5000, "leçon 13-2");
     egal(await pe.textContent("h1"), "Calculer un côté"); await pe.screenshot({ path: SHOTS + "/13-lecon-2.png", fullPage: true });
   });
-  const vus = async (page, nom) => { const b = await page.evaluate(() => { const r = s => { const e = document.querySelector(s); if (!e) return null; const q = e.getBoundingClientRect(); return { haut: q.top, bas: q.bottom }; }; return { tri: r(".enonce svg.tri"), enonce: r(".enonce"), champ: r("#champ"), clavier: r("#clavier"), hauteur: innerHeight }; });
-    vrai(b.tri && b.tri.bas - b.tri.haut >= 110 && visible(b.enonce, b.hauteur) && b.champ.haut >= b.enonce.bas - 1 && b.champ.bas <= b.clavier.haut + 1 && b.clavier.bas <= b.hauteur + 1, nom + " " + JSON.stringify(b)); };
-  await verif("P13 guidé, un côté : boutons, puis « 15 × sin 35 » au clavier ; triangle, énoncé et champ visibles ensemble (380 × 800 et 375 × 667)", async () => {
+  const vus = async (page, nom) => { const b = await page.evaluate(() => { const r = s => { const e = document.querySelector(s); if (!e) return null; const q = e.getBoundingClientRect(); return { haut: q.top, bas: q.bottom }; }; return { tri: r(".enonce svg.tri"), enonce: r(".enonce"), etq: r("#active .etq"), champ: r("#champ"), clavier: r("#clavier"), hauteur: innerHeight }; });
+    vrai(b.tri && b.tri.bas - b.tri.haut >= 80 && visible(b.enonce, b.hauteur) && b.etq.haut >= b.enonce.bas - 1 && b.champ.haut >= b.enonce.bas - 1 && b.champ.bas <= b.clavier.haut + 1 && b.clavier.bas <= b.hauteur + 1, nom + " " + JSON.stringify(b)); };
+  await verif("P13 guidé, un côté : boutons, puis « 15 × sin 35 » au clavier ; triangle, énoncé, nom de l'étape et champ visibles ensemble (380 × 800, 375 × 667, 358 × 581)", async () => {
     await exoP(pe, "P13", "guide2", "cote", 1, 3);
     for (let k = 0; k < 3; k++) await etapeTrigo(pe);
     egal(await pe.evaluate(() => Q.etapes[Q.k].id), "calc"); vrai(/sin 30|cos|tan|sin/.test(await pe.textContent("#clavier")) && !(await pe.locator('#clavier button[data-k="x"]').count()), "rangée sin, cos, tan absente");
     await vus(pe, "grand"); await pe.screenshot({ path: SHOTS + "/13-cote-clavier.png" });
     await pe.setViewportSize({ width: 375, height: 667 }); await pause(150); await vus(pe, "petit"); await pe.screenshot({ path: SHOTS + "/13-cote-petit.png" });
+    await pe.setViewportSize({ width: 358, height: 581 }); await pause(150); await vus(pe, "téléphone de l'élève"); await pe.screenshot({ path: SHOTS + "/13-cote-eleve.png" });
     await pe.setViewportSize(TELEPHONE.viewport); await pause(100);
     const f = await pe.evaluate(() => Q.exo.fausses.find(x => x.etape === "calc" && x.code === "TRIG-OP").saisie);
     await ligneTrigo(pe, f); egal(await titreFb(pe), "Multiplier au lieu de diviser, ou l'inverse");
