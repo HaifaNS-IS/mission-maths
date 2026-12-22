@@ -107,6 +107,22 @@
       return p;
     }
 
+    /* Lire puis écrire d'un seul geste (transaction) : deux appareils qui écrivent à la même seconde ne s'effacent pas, le second repart de ce que le premier vient d'écrire.
+       calcul(contenu | null) rend { set } (tout le document), { update } (quelques champs) ou null (rien à écrire). id : une même écriture rejouée pendant qu'elle est en vol n'est pas doublée. */
+    function transformer(chemin, id, calcul) {
+      const k = "tx|" + chemin + "|" + id; if (enVol.has(k)) return enVol.get(k);
+      const p = (async () => {
+        const ref = refDoc(chemin); await connecte();
+        try {
+          await F.runTransaction(db, async t => {
+            const s = await t.get(ref), r = calcul(s.exists() ? s.data() : null); if (!r) return;
+            if (r.set) return void t.set(ref, r.set);
+            const champs = aplatir(r.update); if (!champs.length) return; const args = []; for (const [c, v] of champs) args.push(new F.FieldPath(...c), v); t.update(ref, ...args);
+          });
+        } catch (e) { throw traduireErreur(e); }
+      })();
+      enVol.set(k, p); const fin = () => { enVol.delete(k); }; p.then(fin, fin); return p;
+    }
     function doc(chemin) {
       return {
         id: chemin.split("/").pop(), path: chemin,
@@ -116,6 +132,7 @@
         },
         set: d => ecrire("set", chemin, d),
         update: d => ecrire("update", chemin, d),
+        transformer: (id, calcul) => transformer(chemin, id, calcul),
         /* Écoute en direct. Tant que la connexion anonyme échoue (pas de réseau), on réessaie sans signaler d'erreur. */
         onSnapshot(suite, erreur) {
           let stop = null, fini = false;

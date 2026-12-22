@@ -2,7 +2,7 @@
    Lancer : node tests/avec-emulateur.js tests/base/firestore.js */
 const path = require("path");
 const RACINE = path.join(__dirname, "..", "..");
-["outils", "base", "config"].forEach(f => require(path.join(RACINE, "js", f + ".js")));
+["fraction", "outils", "progression", "base", "config"].forEach(f => require(path.join(RACINE, "js", f + ".js")));
 const { objetAuHasard } = require("./_objets.js");
 const MM = globalThis.MM, B = MM.base, O = MM.outils;
 const fb = { app: require("firebase/app"), auth: require("firebase/auth"), firestore: require("firebase/firestore") };
@@ -97,6 +97,15 @@ function decoder(v) {
   });
   await test("chemin mal formé (nombre impair de morceaux) → invalid_argument, jamais d'exception non rattrapée", async () => {
     egal((await rejet(Promise.resolve().then(() => base.doc("suivi/app/sessions").set({ a: 1 })))).code, "invalid_argument");
+  });
+
+  /* ---------- lire puis écrire d'un seul geste (contre-audit R1, R2, R6) ---------- */
+  await test("transformer : deux appareils ajoutent chacun 5 fiches en même temps → les 10 y sont ; null n'écrit rien ; un document absent se crée une seule fois", async () => {
+    const x = B.creer(fb, { config: MM.config.firebase, cle: CLE, emulateur: EMU }), y = B.creer(fb, { config: MM.config.firebase, cle: CLE, emulateur: EMU }), P = MM.progression, op = (n, f) => ({ id: n, partiel: true, donnees: { majLe: 1, fiches: [f] } });
+    const cree = await Promise.all([x, y].map((d, i) => { let mien = false; return d.doc("suivi/essaitx").transformer("creation", v => { mien = !v; return v ? null : { set: { fiches: [], qui: i } }; }).then(() => mien); })); egal(cree.filter(Boolean).length, 1, "créé deux fois");
+    await Promise.all([0, 1, 2, 3, 4].flatMap(i => [[x, "x" + i], [y, "y" + i]]).map(([d, f]) => { const o = op("u" + f, f), envoi = k => d.doc("suivi/essaitx").transformer(o.id + k, v => { const a = P.accorder(v, o); return a && { update: a }; }); return envoi("").catch(() => pause(400).then(() => envoi("b"))).catch(() => pause(900).then(() => envoi("c"))); }));      // la file rejoue une écriture refusée pour cause d'affluence
+    egal((await lireAdmin(`familles/${CLE}/suivi/essaitx`)).fiches.slice().sort().join(), "x0,x1,x2,x3,x4,y0,y1,y2,y3,y4");
+    const avant = JSON.stringify(await lireAdmin(`familles/${CLE}/suivi/essaitx`)); await x.doc("suivi/essaitx").transformer("rien", () => null); egal(JSON.stringify(await lireAdmin(`familles/${CLE}/suivi/essaitx`)), avant);
   });
 
   /* ---------- règles de la base (mêmes que le vrai projet) ---------- */

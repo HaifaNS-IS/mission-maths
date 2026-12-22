@@ -1,13 +1,16 @@
 /* La livraison, en une commande. Un seul rouge, et rien ne part.
      node tests/livrer.js              toutes les suites, sous Chrome et sous le moteur Safari
+     node tests/livrer.js --seulement "moteur;base"      un morceau (une machine lente, une session courte) : le début du nom des suites ; ne vaut jamais livraison
      node tests/livrer.js --envoyer    les mêmes, puis envoi, attente de la publication et recette du site publié
    Les suites se lancent toutes, même après un rouge : on voit tout d'un coup. Le dossier doit être enregistré (git) avant l'envoi :
    ce qui part est exactement ce qui a été testé. */
 const { spawnSync } = require("child_process"), fs = require("fs"), path = require("path");
-const R = path.join(__dirname, ".."), SITE = "https://haifans-is.github.io/mission-maths/", ENVOYER = process.argv.includes("--envoyer");
+const R = path.join(__dirname, ".."), SITE = "https://haifans-is.github.io/mission-maths/", ENVOYER = process.argv.includes("--envoyer"), iS = process.argv.indexOf("--seulement"), SEUL = iS > 0 ? String(process.argv[iS + 1] || "").split(";").map(x => x.trim()).filter(Boolean) : null;
+if (SEUL && ENVOYER) { console.log("--envoyer lance toutes les suites : sans --seulement"); process.exit(1); }
 const git = (...a) => spawnSync("git", a, { cwd: R, encoding: "utf8" }).stdout.trim();
 const bilan = []; let rouge = 0;
 function suite(nom, args, env) {
+  if (SEUL && !SEUL.some(x => nom.startsWith(x))) return;
   const t = Date.now(), r = spawnSync("node", args.map(a => a.startsWith("tests/") ? path.join(R, a) : a), { cwd: R, encoding: "utf8", maxBuffer: 1 << 28, env: Object.assign({}, process.env, env || {}) });
   const s = ((r.stdout || "") + (r.stderr || "")).trim().split("\n"), total = s.filter(l => /^(TOTAL|FIRESTORE|NAVIGATEUR|ÉCRANS|ROBOT|RÉEL)/.test(l)).pop() || "aucun résultat";
   const ok = r.status === 0 && / ✓$/.test(total.trim());                      // un code 0 sans ligne de résultat verte n'est pas un succès
@@ -27,6 +30,7 @@ for (const [n, m] of M) suite("parcours, " + n, ["tests/avec-emulateur.js", "tes
 for (const [n, m] of M) suite("écrans, " + n, ["tests/navigateur/ecrans.js"], { MOTEUR: m });
 for (const [n, m] of M) suite("robot élève, " + n, ["tests/navigateur/robot.js"], { MOTEUR: m });
 if (rouge) { console.log("\nLIVRAISON BLOQUÉE : " + rouge + " rouge(s)"); process.exit(1); }
+if (SEUL) { console.log("\nMORCEAU VERT ✓ : " + bilan.length + " suite" + (bilan.length > 1 ? "s" : "") + " sur 8. La livraison demande les 8."); process.exit(bilan.length ? 0 : 1); }
 if (!ENVOYER) { console.log("\nLIVRAISON POSSIBLE ✓"); process.exit(0); }
 
 if (git("status", "--porcelain", "--untracked-files=no")) { console.log("\nLIVRAISON BLOQUÉE : des changements ne sont pas enregistrés"); process.exit(1); }
