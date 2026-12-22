@@ -1617,7 +1617,7 @@ function ouvrirCopie(d) {
   const c = d.querySelector(".contenu"), i = Number(d.dataset.i), r = X && X.resultats[i], sp = X && X.exos[i]; if (!r || !sp || c.innerHTML) return;
   let exo; try { exo = GEN.creer(sp.gen, sp.niveau, sp.graine); } catch (e) { c.innerHTML = '<p class="note">Cet exercice ne se rouvre pas.</p>'; return; }
   const q = CO.rejouer(exo, r.lignes), simple = l => ligneFaite("", maths(l.saisie || ""), l.juste === false ? "ko" : "", l.juste === false ? "✗" : "✓");
-  c.innerHTML = `<p class="sub">${esc(exo.consigne)}</p>${exo.figure ? dessin(exo.figure, "La figure de l'énoncé") : ""}${q ? copieHTML(q.acceptees) : (r.lignes || []).filter(l => l.saisie).map(simple).join("")}${corrigeHTML(exo, true)}`;
+  c.innerHTML = `<p class="sub">${esc(exo.consigne)}</p>${exo.figure ? dessin(exo.figure, "La figure de l'énoncé") : ""}${q ? copieHTML(q.acceptees) : (r.lignes || []).filter(l => l.saisie).map(simple).join("") + '<p class="note">Fait avant la mise à jour de l\'app : les points déjà comptés sont gardés.</p>'}${corrigeHTML(exo, true)}`;
 }
 
 /* ---------- appairage : un appareil sans clé de famille ---------- */

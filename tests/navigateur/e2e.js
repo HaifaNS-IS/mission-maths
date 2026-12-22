@@ -216,6 +216,10 @@ async function plusieursAppareils(nav) {
     await pk.evaluate(() => { marquerFait("P13", "lecon", "F13"); marquerFait("B2", "lecon", "FB2"); lancer("P1", "examen"); retour(); }); await vide(pk); await retour();
     await partout(o => [o.fiches.slice().sort().join("+"), o.eleve.reprise.palier, o.eleve.reprise.section].join(" "), "F12+F13+FB2 P1 examen");
   });
+  await deux("R13 : PC, examen P1 raté et mini-leçon lue ; téléphone hors ligne, le même examen réussi : P1 validé, sans remédiation qui traîne", async ({ tel, pt, pk, retour, partout, vide }) => {
+    await tel.ctx.setOffline(true); await pt.evaluate(EXAMEN, [10]); await pk.evaluate(EXAMEN, [3, "PRIO"]); await pk.evaluate(() => marquerFait("P1", "remedLecon", "F-PRIO")); await vide(pk); await retour();
+    await partout(o => [o.paliers.P1.statut, o.paliers.P1.meilleurExamen, JSON.stringify(o.paliers.P1.remediation || null), o.paliers.P2.statut, o.eleve.palierActuel].join(" "), "valide 100 null en_cours P2");
+  });
   await deux("les deux appareils en ligne écrivent en même temps (leçons, fiches, réglages) : rien ne se perd", async ({ pt, pk, partout, vide }) => {
     await Promise.all([pt.evaluate(() => { marquerFait("P12", "lecon", "A1"); marquerFait("P12", "guide", "A2"); marquerFait("B1", "lecon", "A3"); }), pk.evaluate(() => { marquerFait("P13", "lecon", "B1"); marquerFait("P12", "semi", "B2"); marquerFait("B2", "lecon", "B3"); ecrireApp({ eleve: { nom: "Noa" } }); })]); await vide(pt); await vide(pk);
     await partout(o => [o.fiches.slice().sort().join("+"), ["P12.lecon", "P12.guide", "P12.semi", "P13.lecon", "B1.lecon", "B2.lecon"].every(k => o.paliers[k.split(".")[0]].fait[k.split(".")[1]]), o.eleve.nom].join(" "), "A1+A2+A3+B1+B2+B3 true Noa");
