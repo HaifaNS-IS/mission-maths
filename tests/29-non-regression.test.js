@@ -231,3 +231,11 @@ test("8x = 17 : 2,13 est refusé, et le message dit que la valeur exacte est att
   const v = T.jugerLigne(E.lireEquation("8x = 17"), "x = 2,13", "solution"), x = D.expliquer(v.diag); egal(v.statut, "faux"); vrai(/exacte/.test(x.titre + x.ou) && !/calcul/i.test(x.titre), x.titre); vrai(!/17\/8|2,125/.test(Object.values(x).filter(z => z !== x.resume).join(" ")), "la valeur est donnée");
   for (const t of ["x = 17/8", "x = 2,125"]) egal(T.jugerLigne(E.lireEquation("8x = 17"), t, "solution").statut, "juste", t); egal(T.jugerLigne(E.lireEquation("8x = 17"), "x = 2,5", "solution").statut, "faux");
 });
+test("U3 : un carré rendu négatif est une faute de signe, même pour 2² = −4 (et non « pas fois 2 ») ; 3² = 6 reste « pas fois 2 »", () => {
+  let deux = 0; for (let g = 1; g <= 400; g++) {
+    const x = MM.gen.creer("car", 1, g), n = Number(/\d+/.exec(x.enonce)[0]), q = MM.geo.jouer(x, "complet", [String(-n * n)]), a = q.acceptees[0]; if (n === 2) deux++;
+    egal(a.code, "SIG-REL", x.enonce + " ← −" + n * n); for (const v of [1, 2]) { const e = MM.aide.expliquer(a.typeLigne, a.diag, v), t = [e.titre, e.bon, e.ou, e.regle, e.reflexe].join(" "); vrai(/signe/.test(t) && !/fois 2/.test(t) && !/ascenseur/.test(t), t); vrai(!new RegExp("(^|\\D)" + n * n + "(\\D|$)").test(t), "valeur juste donnée : " + t); }
+    if (n > 2) egal(MM.geo.jouer(x, "complet", [String(2 * n)]).acceptees[0].code, "CALC", x.enonce + " ← " + 2 * n);
+  }
+  vrai(deux > 5, "2² jamais tiré");
+});

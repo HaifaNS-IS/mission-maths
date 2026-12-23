@@ -151,7 +151,7 @@
     const lire = (o, chemin) => chemin.reduce((v, k) => v == null ? undefined : v[k], o);
     const paliers = z => { const ch = z.concat(["paliers"]), c = lire(x, ch); if (!c) return; const p = sansRecul(lire(d, ch), c, !op.partiel); if (Object.keys(p).length) mettre(ch, p); };
     const fiches = z => { const ch = z.concat(["fiches"]), c = lire(x, ch); if (!Array.isArray(c)) return; const la = lire(d, ch) || [], u = la.concat(c.filter((f, i) => !la.includes(f) && c.indexOf(f) === i)); if (u.length > la.length) mettre(ch, u); };
-    const reprise = z => { const ch = z.concat(["reprise"]), c = lire(x, ch); if (c === undefined) return; const la = lire(d, ch), t = (c && c.maj) || x.majLe || 0; if ((la && (la.maj || 0) > t) || JS(la) === JS(c) || (!c && op.ferme && la && signeReprise(la) !== op.ferme)) return; mettre(ch, c); };
+    const reprise = z => { const ch = z.concat(["reprise"]), c = lire(x, ch); if (c === undefined) return; const la = lire(d, ch), t = (c && c.maj) || x.majLe || 0; if ((la && (la.maj || 0) > t) || JS(la) === JS(c) || (!c && op.ferme && la && ![].concat(op.ferme).includes(signeReprise(la)))) return; mettre(ch, c); };
     paliers([]); fiches([]); reprise(["eleve"]); paliers(["essai"]); fiches(["essai"]); reprise(["essai"]);
     if (x.paliers || lire(x, ["eleve", "palierActuel"])) {
       const p = MM.outils.fusionner(JSON.parse(JSON.stringify(d.paliers || {})), r.paliers || {}), a = palierActuel(p); if (a !== lire(d, ["eleve", "palierActuel"])) mettre(["eleve", "palierActuel"], a);
@@ -168,7 +168,7 @@
     if (!Object.keys(r).length) return null;
     r.majLe = Math.max(d.majLe || 0, x.majLe || 0); return r;
   }
-  /* La série d'un point de reprise : une fin de série n'efface que la sienne (op.ferme). */
+  /* La série d'un point de reprise : une fin de série n'efface que la sienne, et la page de leçon d'où elle est partie (op.ferme : une signature, ou plusieurs ; U1). */
   const signeReprise = r => r ? [r.palier, r.section, r.exos && r.exos[0] ? r.exos[0].graine : ""].join("|") : null;
   /* Ce que l'appareil voit des réglages qu'il va changer (op.avant). */
   function avantReglages(etat, donnees) {

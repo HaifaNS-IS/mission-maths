@@ -198,6 +198,7 @@
         const base = N.valeur(p.n.a), c = N.valeurTerme(p), carre = N.ecrire(p.n);
         if (base.signe() < 0) aj("DELTA-SQ", v0.moins(c).moins(c), { sorte: "carreNeg", carre });
         else if (i === 0 && n0.t === "neg" && P.length === 1) aj("DELTA-SQ", v0.oppose(), { sorte: "moinsCarre", carre });
+        else if (n0.t === "pow") aj("SIG-REL", v0.oppose(), { sorte: "signeCarre" });       // 9² = −81 ; avant « fois 2 » : pour 2², −4 est un signe perdu (U3)
         for (const f of [base.abs().fois(2), base.abs().fois(2).oppose()]) aj("CALC", v0.moins(c).plus(f.fois(p.s)), { sorte: "carre2", carre, base: base.cle() });
       });
       if (n0.t === "neg" && P.length === 1 && P[0].sorte === "nombre" && P[0].op === MOINS + MOINS) aj("DELTA-SQ", v0.oppose(), { sorte: "moinsb" });
@@ -799,6 +800,7 @@
       case "soustrait": return fin("Soustraction au lieu de division", "Tu as bien voulu isoler x.", "Mais le nombre devant x le multiplie : on ne l'enlève pas, on divise.",
         v2 ? "Collé au x, un nombre veut dire « fois » : l'inverse de « fois », c'est « divisé »." : "Divise les deux côtés par le nombre devant x.");
       case "sansCarreB": return fin("Le carré a disparu", "Tu as les bons nombres.", "Mais chaque nombre doit d'abord être mis au carré.", v2 ? "Le petit ² veut dire : ce nombre fois lui-même." : "Les carrés d'abord, puis l'addition.");
+      case "signeCarre": return fin(nom("SIG-REL"), "Ton nombre est bon, sans le signe.", "Mais ton signe est à l'envers.", v2 ? "Au carré : deux fois le même signe, donc le résultat est positif." : "Un nombre positif, fois lui-même, reste positif.");
       case "carre2": return fin(nom("CALC"), "Tu es sur la bonne étape.", "Mais le carré, c'est un nombre fois lui-même, pas fois 2.", v2 ? "Au carré : deux fois le même nombre, multipliés entre eux." : "4² = 4 × 4, pas 4 × 2.");
       case "hypoChoix": return fin(nom("HYPO"), "Tu as bien regardé la figure.", "Mais ce côté touche l'angle droit : ce n'est pas l'hypoténuse.", v2 ? "C'est toujours le plus long des trois côtés." : "Pose le doigt sur l'angle droit : l'hypoténuse est en face.");
       case "hypo": return fin(nom("HYPO"), "Tu as bien mis les côtés au carré.", x.hyp ? "Mais pour l'hypoténuse, on additionne les deux carrés." : "Mais ce côté n'est pas l'hypoténuse : on soustrait.",

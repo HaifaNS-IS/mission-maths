@@ -80,7 +80,8 @@ button.pill{min-height:44px}
 .m{font-weight:700;font-variant-numeric:tabular-nums}
 .m .c{display:inline-block;white-space:nowrap}
 .mscroll{overflow-x:auto;max-width:100%}
-#toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(18px + env(safe-area-inset-bottom,0px));background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;z-index:99;max-width:min(90vw,520px);font-size:.95rem}
+#toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(18px + env(safe-area-inset-bottom,0px));background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;z-index:99;max-width:min(90vw,520px);font-size:.95rem;pointer-events:none}
+#toast.haut{bottom:auto;top:calc(var(--vvt,0px) + 62px + env(safe-area-inset-top,0px))}      /* pendant un exercice : jamais sur le clavier maths (U2) */
 
 /* panneaux dépliables */
 .panel{background:var(--surface);border:1.5px solid var(--line);border-radius:20px;padding:6px 16px;display:flex;flex-direction:column}
@@ -383,7 +384,7 @@ const dessin = (fig, titre) => fig.tri ? MM.triangle.svg(fig) : REP.svg(Object.a
 const $ = s => document.querySelector(s);
 const clone = o => JSON.parse(JSON.stringify(o));
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-function toast(t) { const el = $("#toast"); el.textContent = t; el.classList.remove("hidden"); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.add("hidden"), 3600); }
+function toast(t) { const el = $("#toast"); el.textContent = t; el.classList.toggle("haut", vue === "exo"); el.classList.remove("hidden"); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.add("hidden"), 3600); }
 const LS = {
   lire(k) { try { const v = localStorage.getItem(k); return v == null ? null : JSON.parse(v); } catch (e) { return null; } },
   ecrire(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* stockage indisponible : on continue en mémoire */ } }
@@ -461,7 +462,7 @@ const enEssai = () => estParent();
 const repriseCourante = () => enEssai() ? S.essai.reprise : S.eleve.reprise;
 const majReprise = r => ecrireApp(enEssai() ? { essai: { reprise: r } } : { eleve: { reprise: r } }, "reprise");
 /* Le bilan est vu : plus rien à reprendre. Seulement si le point de reprise est bien celui de cette série : un autre appareil a pu en commencer une autre. */
-function fermerReprise() { const r = repriseCourante(), f = P.signeReprise(X); if (r && !X.garder && P.signeReprise(r) === f) ecrireApp(enEssai() ? { essai: { reprise: null } } : { eleve: { reprise: null } }, "reprise", { ferme: f }); }
+function fermerReprise() { const r = repriseCourante(), f = P.signeReprise(X); if (r && !X.garder && P.signeReprise(r) === f) ecrireApp(enEssai() ? { essai: { reprise: null } } : { eleve: { reprise: null } }, "reprise", { ferme: X.lecture ? [f, X.lecture] : f }); }
 /* La note et la correction d'un examen se montrent toujours une fois (R5) : tant qu'il ne les a pas vues, elles passent avant une autre section. */
 function bilanNonVu() { const r = repriseCourante(); if (!(r && r.bilan && r.section === "examen")) return false; toast("D'abord la correction de ton examen."); reprendre(); return true; }
 const prog = () => enEssai() ? S.essai.paliers : S.paliers;
@@ -655,7 +656,7 @@ function reprendre() {
   const r = repriseCourante();
   if (!r) { toast("Rien à reprendre pour l'instant."); return; }
   if ((PA.estLecon(r.section) || r.section === "remedLecon") && !(r.exos && r.exos.length)) return PA.estLecon(r.section) ? ouvrirLecon(r.palier, r.lecon) : ouvrirRemediation(r.palier);
-  X = { palier: r.palier, section: r.section, mode: r.mode || MODE_SECTION[r.section], exos: clone(r.exos), i: r.i, resultats: clone(r.resultats || []), lecon: r.lecon || null, fiche: r.fiche || null };
+  X = { palier: r.palier, section: r.section, mode: r.mode || MODE_SECTION[r.section], exos: clone(r.exos), i: r.i, resultats: clone(r.resultats || []), lecon: r.lecon || null, fiche: r.fiche || null, lecture: r.lecture || null };
   if (X.section === "examen" && !r.bilan) X.resultats = X.resultats.map((x, i) => { try { const sp = X.exos[i]; return CO.renoter(GEN.creer(sp.gen, sp.niveau, sp.graine), x); } catch (e) { return x; } });
   if (r.bilan) { X.issue = r.bilan; X.i = X.exos.length - 1; activite(); return continuer(); }
   ouvrirExo(r);
@@ -908,6 +909,8 @@ function repriseVide(o) { return Object.assign({ palier: null, section: null, mo
 function lancerSerie(palier, section, specs, opt) {
   X = { palier, section, mode: MODE_SECTION[section], exos: specs.map(s => ({ gen: s.gen, niveau: s.niveau, graine: O.nouvelleGraine(), notion: s.notion || null })), i: 0, resultats: [],
     lecon: opt && opt.lecon || null, fiche: opt && opt.fiche || null, garder: !!(opt && opt.garder) };      // garder : le point de reprise reste celui de l'exercice de P5
+  // partie d'une leçon ou d'une mini-leçon : finir la série ferme aussi cette page, même si la base n'a vu que la leçon (réseau coupé entre les deux, U1)
+  const r = repriseCourante(); X.lecture = r && r.palier === palier && (PA.estLecon(r.section) || r.section === "remedLecon") && !(r.exos && r.exos.length) ? P.signeReprise(r) : null;
   ouvrirExo(null);
 }
 const typeEtape = et => (et && et.type) || Q.exo.type;
@@ -936,6 +939,7 @@ function entrerEtape() {
 function ouvrirExo(repr) {
   const sp = X.exos[X.i];
   let exo; try { exo = GEN.creer(sp.gen, sp.niveau, sp.graine); } catch (e) { toast("Exercice indisponible."); return aller("accueil"); }
+  $("#toast").classList.add("hidden");                         // un message d'avant l'exercice ne reste pas sur le clavier (U2)
   // P5, série seul : étapes nommées, sans aide ni correction avant la fin, puis la démarche modèle (D56)
   const p5 = ["second", "geo", "affine", "trigono"].includes(exo.type), seulP5 = p5 && X.mode === "seul" && !sp.jumeau, M5 = moteurDe(exo);
   const m = sp.jumeau || seulP5 ? "controle" : X.mode, modeP5 = m === "guide" || m === "semi" ? m : "complet";
@@ -984,7 +988,7 @@ function messageRepris() {
 function sauverReprise() {
   if (X.garder) return;                                       // « Revoir B2 » : le point de reprise reste l'exercice de P5
   const et = Q && Q.etapes[Q.k];
-  const r = repriseVide({ palier: X.palier, section: X.section, mode: X.mode, lecon: X.lecon, fiche: X.fiche, i: X.i, exos: clone(X.exos), resultats: clone(X.resultats) });
+  const r = repriseVide({ palier: X.palier, section: X.section, mode: X.mode, lecon: X.lecon, fiche: X.fiche, i: X.i, exos: clone(X.exos), resultats: clone(X.resultats), lecture: X.lecture || null });
   if (Q) Object.assign(r, { k: Q.k, acceptees: clone(CO.aRanger(Q.acceptees)), journal: clone(Q.journal), libres: clone(Q.libres), essais: Q.essais, codePrec: Q.codePrec, indice: Q.indice,
     trous: Q.trous ? clone(Q.trous) : null, recopie: Q.recopie, jumeau: Q.jumeau, prevTexte: et && Q.prev ? ecrireLigne(typeEtape(et), Q.prev) : null, p5: Q.p5 ? clone(Q.p5) : null });
   majReprise(r);

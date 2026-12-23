@@ -32,6 +32,11 @@ test("R6 : le point de reprise le plus récent gagne ; une fin de série n'effac
   jouer(r("P1", 7, 100, 6), 100); egal(jouer(r("B2", 3, 60), 60).palier, "P1", "l'exercice laissé hors ligne une heure plus tôt n'écrase pas l'examen en cours"); egal(jouer(r("P1", 7, 120, 7), 120).i, 7);
   egal(jouer(null, 110).palier, "P1", "une fin de série plus ancienne"); egal(jouer(null, 130, { ferme: P.signeReprise(r("B2", 3, 1)) }).palier, "P1", "la fin d'une autre série"); egal(jouer(null, 130, { ferme: P.signeReprise(r("P1", 7, 1)) }), null);
 });
+test("U1 : une série finie hors ligne ferme aussi la page de leçon d'où elle est partie ; jamais l'exercice d'un autre appareil", () => {
+  const lecon = { palier: "P1", section: "remedLecon", exos: [], maj: 100 }, serie = { palier: "P1", section: "remed", exos: [{ gen: "x", niveau: 1, graine: 4 }], maj: 110 }, ferme = [P.signeReprise(serie), P.signeReprise(lecon)];
+  let base = neuf(); base.eleve.reprise = cl(lecon); appliquer(base, op(base, { eleve: { reprise: null } }, 130, { ferme })); egal(base.eleve.reprise, null, "la mini-leçon déjà faite restait « à reprendre »");
+  base = neuf(); base.eleve.reprise = { palier: "P1", section: "examen", exos: [{ gen: "x", niveau: 1, graine: 9 }], maj: 120 }; appliquer(base, op(base, { eleve: { reprise: null } }, 130, { ferme })); egal(base.eleve.reprise.section, "examen");
+});
 test("réglages (prénom, date du contrôle, code parent) : une écriture en attente n'efface pas ce qu'un autre appareil a changé entre-temps ; sinon elle passe", () => {
   const S = neuf(), base = cl(S), o = op(S, { parent: { pinHash: "h1" } }, 5), n = op(S, { eleve: { nom: "Sam" } }, 5), d = op(S, { controle: { date: "2027-01-10" } }, 5);
   egal(JS([o.avant, n.avant, d.avant]), JS([{ "parent.pinHash": "h0" }, { "eleve.nom": "Alex" }, { "controle.date": null }]));

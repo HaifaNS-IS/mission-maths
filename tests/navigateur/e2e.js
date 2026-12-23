@@ -220,6 +220,10 @@ async function plusieursAppareils(nav) {
     await tel.ctx.setOffline(true); await pt.evaluate(EXAMEN, [10]); await pk.evaluate(EXAMEN, [3, "PRIO"]); await pk.evaluate(() => marquerFait("P1", "remedLecon", "F-PRIO")); await vide(pk); await retour();
     await partout(o => [o.paliers.P1.statut, o.paliers.P1.meilleurExamen, JSON.stringify(o.paliers.P1.remediation || null), o.paliers.P2.statut, o.eleve.palierActuel].join(" "), "valide 100 null en_cours P2");
   });
+  await deux("U1 : mini-leçon ouverte en ligne, sa série finie hors ligne : au retour du réseau, plus rien à reprendre", async ({ tel, pt, retour, partout, vide }) => {
+    await pt.evaluate(() => { const o = clone(S.paliers); o.P1.remediation = { codes: ["SIG-REL"], fait: {} }; o.P1.examens = 1; ecrirePaliers(o); ouvrirRemediation("P1"); }); await vide(pt); await partout(o => o.eleve.reprise && o.eleve.reprise.section, "remedLecon");
+    await tel.ctx.setOffline(true); await pt.evaluate(() => { commencerRemediation(); X.i = X.exos.length - 1; fermerReprise(); aller("accueil"); }); await retour(); await partout(o => o.eleve.reprise || null, null);
+  });
   await deux("les deux appareils en ligne écrivent en même temps (leçons, fiches, réglages) : rien ne se perd", async ({ pt, pk, partout, vide }) => {
     await Promise.all([pt.evaluate(() => { marquerFait("P12", "lecon", "A1"); marquerFait("P12", "guide", "A2"); marquerFait("B1", "lecon", "A3"); }), pk.evaluate(() => { marquerFait("P13", "lecon", "B1"); marquerFait("P12", "semi", "B2"); marquerFait("B2", "lecon", "B3"); ecrireApp({ eleve: { nom: "Noa" } }); })]); await vide(pt); await vide(pk);
     await partout(o => [o.fiches.slice().sort().join("+"), ["P12.lecon", "P12.guide", "P12.semi", "P13.lecon", "B1.lecon", "B2.lecon"].every(k => o.paliers[k.split(".")[0]].fait[k.split(".")[1]]), o.eleve.nom].join(" "), "A1+A2+A3+B1+B2+B3 true Noa");
@@ -1185,6 +1189,13 @@ async function plusieursAppareils(nav) {
     const x = await p.evaluate(() => ({ a: Q.etapes[0].a, b: Q.etapes[0].b, r: Q.exo.reponseTexte })), entre = async t => { await p.fill("#champ", t); await p.press("#champ", "Enter"); await pause(80); };
     await entre(x.a + "^2+" + x.b + "^2"); await entre(String(x.a * x.a + x.b * x.b)); await entre(x.r); vrai(await p.evaluate(() => Q.fini && Q.journal.every(j => j.statut !== "faux")), x.r + " → " + await p.evaluate(() => JSON.stringify(Q.journal)));
     egal(await p.locator(".enonce svg.tri").count(), 1); await p.evaluate(() => aller("accueil"));
+  });
+  await verif("U2 : le petit message du bas ne couvre jamais le clavier maths, ni celui d'avant l'exercice, ni celui qui arrive pendant", async () => {
+    await pe.evaluate(() => { aller("accueil"); toast("Une seule nouvelle notion par séance. Celle-ci t'attend à la prochaine."); }); vrai(await pe.locator("#toast").isVisible(), "message absent à l'accueil");
+    await exoP(pe, "B2", "guide", "car", 1, 3); vrai(!(await pe.locator("#toast").isVisible()), "le message d'avant reste sur l'exercice");
+    await pe.evaluate(() => toast("La base a atteint sa limite du jour. Ton travail est gardé ici.")); vrai(await pe.locator("#toast").isVisible());
+    egal(await pe.evaluate(() => { const t = $("#toast").getBoundingClientRect(); return [...document.querySelectorAll("#clavier button")].filter(b => { const r = b.getBoundingClientRect(); return r.top < t.bottom && r.bottom > t.top && r.left < t.right && r.right > t.left; }).length; }), 0, "touches couvertes");
+    await pe.evaluate(() => { $("#toast").classList.add("hidden"); aller("accueil"); });
   });
   await verif("B1 : à la 5e erreur, la ligne à recopier est dans la forme demandée, et l'app l'accepte (4/3 → 1,33, et non 4 ÷ 3)", async () => {
     for (const [g, n, forme] of [["fdec", 2, /^−?\d+,\d\d$/], ["frac", 1, /^\d+(\/\d+)?$/]]) {

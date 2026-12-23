@@ -61,7 +61,7 @@
     if (!CATALOGUE[code]) return "";
     const N = MM.nombres, R = REFLEXES[code];
     let n = null;
-    if (R && x) n = code === "SIG-REL" ? (x.division || x.sorte === "carre-neg" || x.sorte === "signeFrac" ? "produit" : x.geo || x.p5 ? null : x.sorte ? N && N.natureSigne(x) : x.calcul ? "somme" : null)
+    if (R && x) n = code === "SIG-REL" ? (x.division || x.sorte === "carre-neg" || x.sorte === "signeCarre" || x.sorte === "signeFrac" ? "produit" : x.geo || x.p5 ? null : x.sorte ? N && N.natureSigne(x) : x.calcul ? "somme" : null)
       : code === "AXE-INV" ? x.axe : code === "RAC-OUB" ? (x.bases ? "bases" : x.tri || x.pyth || x.trig ? "longueur" : "distance") : code === "PRIO" ? (x.sorte === "haut" ? "haut" : null) : code === "DELTA-SQ" && x.geo ? x.sorte : null;
     return (n && R[n]) || CATALOGUE[code].reflexe;
   }
